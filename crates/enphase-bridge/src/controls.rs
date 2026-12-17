@@ -94,7 +94,7 @@ where
 /// Behind a trait so command dispatch and state collection can be driven by a
 /// mock in tests.
 #[cfg_attr(test, mockall::automock)]
-#[async_trait(?Send)]
+#[async_trait]
 pub trait EnphaseControls {
     /// Turn the whole panel array on or off.
     ///
@@ -187,7 +187,7 @@ impl EnvoyControls {
     }
 }
 
-#[async_trait(?Send)]
+#[async_trait]
 impl EnphaseControls for EnvoyControls {
     #[inline]
     async fn set_panels(&self, on: bool) -> anyhow::Result<()> {
