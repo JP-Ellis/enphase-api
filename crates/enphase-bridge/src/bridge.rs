@@ -250,6 +250,27 @@ fn require<'arg>(value: Option<&'arg str>, flag: &str, env: &str) -> anyhow::Res
     value.ok_or_else(|| anyhow::anyhow!("missing required configuration: --{flag} (or {env})"))
 }
 
+/// The gateway serial: `given`, or else the one the gateway reports.
+///
+/// # Arguments
+///
+/// * `given` - The serial from the arguments, if any.
+/// * `gateway` - A handle to the gateway; `/info` needs no token.
+///
+/// # Returns
+///
+/// The gateway serial.
+///
+/// # Errors
+///
+/// Returns an error if no serial is given and `/info` cannot be read.
+async fn gateway_serial(given: Option<&str>, gateway: &Envoy) -> anyhow::Result<String> {
+    match given {
+        Some(serial) => Ok(serial.to_owned()),
+        None => Ok(gateway.system().info().await?.serial),
+    }
+}
+
 /// Build the self-authenticating Envoy controls from the CLI arguments.
 ///
 /// # Arguments
@@ -262,27 +283,28 @@ fn require<'arg>(value: Option<&'arg str>, flag: &str, env: &str) -> anyhow::Res
 ///
 /// # Errors
 ///
-/// Returns an error if any required Enphase identity argument is missing or the
-/// client cannot be built.
-fn build_controls(args: &Args) -> anyhow::Result<EnvoyControls> {
+/// Returns an error if any required Enphase identity argument is missing, the
+/// serial is not given and the gateway cannot report it, or the client cannot
+/// be built.
+async fn build_controls(args: &Args) -> anyhow::Result<EnvoyControls> {
     let username = require(args.username.as_deref(), "username", "ENPHASE_USERNAME")?;
     let password = require(args.password.as_deref(), "password", "ENPHASE_PASSWORD")?;
-    let serial = require(
+    let host = require(args.host.as_deref(), "host", "ENPHASE_GATEWAY_HOST")?;
+    let serial = gateway_serial(
         args.serial_number.as_deref(),
-        "serial-number",
-        "ENPHASE_SERIAL_NUMBER",
-    )?;
-    let host = require(args.host.as_deref(), "host", "ENVOY_HOST")?;
+        &Envoy::builder().host(host).build()?,
+    )
+    .await?;
 
     let mut builder = Envoy::builder().host(host);
     builder = match args.token_source {
         TokenSource::Enlighten => {
-            builder.token_provider(Enlighten::new(username, password, serial))
+            builder.token_provider(Enlighten::new(username, password, serial.as_str()))
         }
         TokenSource::EntrezForm => {
             let site_name = require(args.site_name.as_deref(), "site-name", "ENPHASE_SITE_NAME")?;
             builder.token_provider(
-                EntrezForm::new(username, password, site_name, serial)
+                EntrezForm::new(username, password, site_name, serial.as_str())
                     .commissioned(args.commissioned.unwrap_or(true)),
             )
         }
@@ -746,7 +768,7 @@ async fn device_worker(
 #[inline]
 pub async fn run(args: Args) -> anyhow::Result<()> {
     let topics = BridgeTopics::new(&args.topic_prefix);
-    let controls = build_controls(&args)?;
+    let controls = build_controls(&args).await?;
     let options = build_mqtt_options(&args, &topics);
 
     let (client, eventloop) = AsyncClient::new(options, CLIENT_CAPACITY);
@@ -893,10 +915,49 @@ mod tests {
         let _partial = build_mqtt_options(&args_with(&["--mqtt-username", "u"]), &topics);
     }
 
-    #[test]
-    fn build_controls_succeeds_with_full_identity() {
+    #[rstest::rstest]
+    #[case::given(Some("999999999999"), "999999999999")]
+    #[case::read_from_info(None, "122125067699")]
+    #[tokio::test]
+    async fn gateway_serial_prefers_the_argument(
+        #[case] given: Option<&str>,
+        #[case] expected: &str,
+    ) {
+        let server = wiremock::MockServer::start().await;
+        let info = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../fixtures/envoy/info.json"
+        ))
+        .expect("info fixture exists");
+        let body: serde_json::Value = serde_json::from_str(&info).expect("fixture is JSON");
+        wiremock::Mock::given(wiremock::matchers::path("/info"))
+            .respond_with(
+                wiremock::ResponseTemplate::new(200).set_body_string(
+                    body.get("body")
+                        .and_then(serde_json::Value::as_str)
+                        .expect("fixture has a body"),
+                ),
+            )
+            .mount(&server)
+            .await;
+        let envoy = Envoy::builder()
+            .base_url(server.uri().parse().expect("valid url"))
+            .build()
+            .expect("envoy builds");
+
+        let serial = gateway_serial(given, &envoy)
+            .await
+            .expect("serial resolves");
+
+        assert_eq!(serial, expected);
+    }
+
+    #[tokio::test]
+    async fn build_controls_succeeds_with_full_identity() {
         // Constructs the self-authenticating client without any network contact.
-        let _controls = build_controls(&args_with(&[])).expect("controls build");
+        let _controls = build_controls(&args_with(&[]))
+            .await
+            .expect("controls build");
     }
 
     /// A resilience config with small, test-friendly values.
