@@ -195,6 +195,25 @@ pub(crate) mod test_support {
         let payload = URL_SAFE_NO_PAD.encode(claims.to_string());
         format!("{header}.{payload}.sig")
     }
+
+    /// Load `fixtures/<category>/<name>.json`, returning its status code and body.
+    pub(crate) fn fixture(category: &str, name: &str) -> (u16, String) {
+        let path = format!("fixtures/{category}/{name}.json");
+        let content = std::fs::read_to_string(&path)
+            .unwrap_or_else(|_| panic!("failed to read fixture {path}"));
+        let value: serde_json::Value = serde_json::from_str(&content).expect("fixture is JSON");
+        let status = value
+            .get("status_code")
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|v| u16::try_from(v).ok())
+            .expect("fixture has a status_code");
+        let body = value
+            .get("body")
+            .and_then(serde_json::Value::as_str)
+            .expect("fixture has a body")
+            .to_owned();
+        (status, body)
+    }
 }
 
 #[cfg(test)]
