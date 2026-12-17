@@ -1,0 +1,98 @@
+---
+source: src/meters.rs
+expression: decoded
+---
+Report {
+    created_at: Some(
+        1686961670,
+    ),
+    report_type: Some(
+        Production,
+    ),
+    cumulative: Some(
+        ReportValues {
+            curr_w: Some(
+                0.831,
+            ),
+            act_power: Some(
+                0.831,
+            ),
+            apprnt_pwr: Some(
+                255.515,
+            ),
+            react_pwr: Some(
+                249.574,
+            ),
+            wh_dlvd_cum: Some(
+                2485013.748,
+            ),
+            wh_rcvd_cum: Some(
+                11887.499,
+            ),
+            varh_lag_cum: Some(
+                795789.55,
+            ),
+            varh_lead_cum: Some(
+                0.398,
+            ),
+            vah_cum: Some(
+                3054501.517,
+            ),
+            rms_voltage: Some(
+                244.266,
+            ),
+            rms_current: Some(
+                1.047,
+            ),
+            pwr_factor: Some(
+                0.0,
+            ),
+            freq_hz: Some(
+                50.12,
+            ),
+        },
+    ),
+    lines: [
+        ReportValues {
+            curr_w: Some(
+                0.831,
+            ),
+            act_power: Some(
+                0.831,
+            ),
+            apprnt_pwr: Some(
+                255.515,
+            ),
+            react_pwr: Some(
+                249.574,
+            ),
+            wh_dlvd_cum: Some(
+                2485013.748,
+            ),
+            wh_rcvd_cum: Some(
+                11887.499,
+            ),
+            varh_lag_cum: Some(
+                795789.55,
+            ),
+            varh_lead_cum: Some(
+                0.398,
+            ),
+            vah_cum: Some(
+                3054501.517,
+            ),
+            rms_voltage: Some(
+                244.266,
+            ),
+            rms_current: Some(
+                1.047,
+            ),
+            pwr_factor: Some(
+                0.0,
+            ),
+            freq_hz: Some(
+                50.12,
+            ),
+        },
+    ],
+}

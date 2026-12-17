@@ -1,0 +1,5 @@
+{
+  "name": "meters-ct",
+  "status_code": 200,
+  "body": "{\"attachType\":\"none\",\"primaryAmps\":0.0,\"secondaryAmps\":0.0,\"resistorOhms\":0.0,\"turns\":0}"
+}

@@ -59,6 +59,7 @@ mod error;
 pub mod grid_profile;
 pub mod inverters;
 pub mod limits;
+pub mod meters;
 mod open_enum;
 pub mod system;
 pub mod telemetry;

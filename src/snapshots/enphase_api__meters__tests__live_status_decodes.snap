@@ -1,0 +1,126 @@
+---
+source: src/meters.rs
+expression: decoded
+---
+LiveStatus {
+    connection: Some(
+        LiveConnection {
+            mqtt_state: Some(
+                "connected",
+            ),
+            prov_state: Some(
+                "configured",
+            ),
+            auth_state: Some(
+                "ok",
+            ),
+            sc_stream: Some(
+                "enabled",
+            ),
+            sc_debug: Some(
+                "disabled",
+            ),
+        },
+    ),
+    meters: Some(
+        LiveValues {
+            last_update: Some(
+                1686081089,
+            ),
+            soc: Some(
+                0,
+            ),
+            main_relay_state: Some(
+                1,
+            ),
+            gen_relay_state: Some(
+                5,
+            ),
+            backup_bat_mode: Some(
+                1,
+            ),
+            backup_soc: Some(
+                0,
+            ),
+            pv: Some(
+                LivePower {
+                    agg_p_mw: Some(
+                        29212,
+                    ),
+                    agg_s_mva: Some(
+                        248309,
+                    ),
+                },
+            ),
+            storage: Some(
+                LivePower {
+                    agg_p_mw: Some(
+                        0,
+                    ),
+                    agg_s_mva: Some(
+                        0,
+                    ),
+                },
+            ),
+            grid: Some(
+                LivePower {
+                    agg_p_mw: Some(
+                        340582,
+                    ),
+                    agg_s_mva: Some(
+                        934790,
+                    ),
+                },
+            ),
+            load: Some(
+                LivePower {
+                    agg_p_mw: Some(
+                        369794,
+                    ),
+                    agg_s_mva: Some(
+                        1183099,
+                    ),
+                },
+            ),
+            generator: Some(
+                LivePower {
+                    agg_p_mw: Some(
+                        0,
+                    ),
+                    agg_s_mva: Some(
+                        0,
+                    ),
+                },
+            ),
+        },
+    ),
+    tasks: Some(
+        LiveTasks {
+            task_id: Some(
+                1813978567,
+            ),
+            timestamp: Some(
+                1685743309,
+            ),
+        },
+    ),
+    counters: {
+        "MqttClient_connect": 117899,
+        "MqttClient_connect_Err": 115608,
+        "MqttClient_connect_err": 115608,
+        "MqttClient_create": 117899,
+        "MqttClient_live_debug": 653,
+        "MqttClient_msgarrvd": 822,
+        "MqttClient_publish": 280675,
+        "MqttClient_respond": 805,
+        "MqttClient_setCallbacks": 117899,
+        "MqttClient_subscribe": 2291,
+        "SSL_Keys_Create": 117899,
+        "main_CfgChanged": 1,
+        "main_CfgLoad": 1,
+        "main_taskUpdate": 9,
+        "rest_Status": 71872,
+        "sc_SendStreamCtrl": 1050,
+        "sc_hdlDataPub": 282509,
+    },
+}

@@ -1,0 +1,5 @@
+{
+  "name": "meters-grid-reading",
+  "status_code": 200,
+  "body": "[{\"channels\":[{\"phase\":\"L1\",\"activePower\":-658.588,\"reactivePower\":-60.154,\"voltage\":229.632,\"current\":2.885,\"freq\":50.000},{\"phase\":\"L2\",\"activePower\":-676.405,\"reactivePower\":-67.361,\"voltage\":230.234,\"current\":2.939,\"freq\":50.000},{\"phase\":\"L3\",\"activePower\":-687.344,\"reactivePower\":-62.442,\"voltage\":230.654,\"current\":2.996,\"freq\":50.000}]}]\n"
+}

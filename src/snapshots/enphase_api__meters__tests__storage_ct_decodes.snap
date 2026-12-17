@@ -1,0 +1,10 @@
+---
+source: src/meters.rs
+expression: decoded
+---
+StorageCt {
+    err: Some(
+        "404 - Not Found",
+    ),
+    fields: {},
+}
