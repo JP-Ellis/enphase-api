@@ -175,6 +175,7 @@ fn handles_are_send_sync() {
     assert_traits::<crate::telemetry::Telemetry>();
     assert_traits::<Inverters>();
     assert_traits::<Limits>();
+    assert_traits::<crate::meters::Meters>();
     assert_traits::<GridProfile>();
     assert_send::<EnvoyBuilder>();
 }
@@ -208,6 +209,23 @@ fn futures_are_send() {
     assert_send(envoy.telemetry().inverter_output());
     assert_send(envoy.telemetry().energy());
     assert_send(envoy.telemetry().device_data());
+    let meter = crate::types::MeterEid::from(1);
+    assert_send(envoy.meters().list());
+    assert_send(envoy.meters().get(meter));
+    assert_send(envoy.meters().readings());
+    assert_send(envoy.meters().reading(meter));
+    assert_send(envoy.meters().cts());
+    assert_send(envoy.meters().ct(meter));
+    assert_send(envoy.meters().ct_reversal(meter));
+    assert_send(envoy.meters().storage_ct());
+    assert_send(envoy.meters().reports());
+    assert_send(envoy.meters().consumption_report());
+    assert_send(envoy.meters().production_report());
+    assert_send(envoy.meters().grid_reading());
+    assert_send(envoy.meters().live_status());
+    assert_send(envoy.meters().live_stream());
+    assert_send(envoy.meters().enable_live_stream());
+    assert_send(envoy.meters().disable_live_stream());
     assert_send(envoy.inverters().list());
     assert_send(envoy.inverters().power(eid));
     assert_send(envoy.inverters().set_power(eid, PowerState::Off));

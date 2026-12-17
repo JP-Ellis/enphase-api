@@ -1,0 +1,194 @@
+---
+source: src/meters.rs
+expression: decoded
+---
+[
+    Report {
+        created_at: Some(
+            1686961552,
+        ),
+        report_type: Some(
+            Production,
+        ),
+        cumulative: Some(
+            ReportValues {
+                curr_w: Some(
+                    0.591,
+                ),
+                act_power: Some(
+                    0.591,
+                ),
+                apprnt_pwr: Some(
+                    254.555,
+                ),
+                react_pwr: Some(
+                    248.904,
+                ),
+                wh_dlvd_cum: Some(
+                    2485013.732,
+                ),
+                wh_rcvd_cum: Some(
+                    11887.499,
+                ),
+                varh_lag_cum: Some(
+                    795781.345,
+                ),
+                varh_lead_cum: Some(
+                    0.398,
+                ),
+                vah_cum: Some(
+                    3054493.114,
+                ),
+                rms_voltage: Some(
+                    243.958,
+                ),
+                rms_current: Some(
+                    1.043,
+                ),
+                pwr_factor: Some(
+                    0.0,
+                ),
+                freq_hz: Some(
+                    50.12,
+                ),
+            },
+        ),
+        lines: [
+            ReportValues {
+                curr_w: Some(
+                    0.591,
+                ),
+                act_power: Some(
+                    0.591,
+                ),
+                apprnt_pwr: Some(
+                    254.555,
+                ),
+                react_pwr: Some(
+                    248.904,
+                ),
+                wh_dlvd_cum: Some(
+                    2485013.732,
+                ),
+                wh_rcvd_cum: Some(
+                    11887.499,
+                ),
+                varh_lag_cum: Some(
+                    795781.345,
+                ),
+                varh_lead_cum: Some(
+                    0.398,
+                ),
+                vah_cum: Some(
+                    3054493.114,
+                ),
+                rms_voltage: Some(
+                    243.958,
+                ),
+                rms_current: Some(
+                    1.043,
+                ),
+                pwr_factor: Some(
+                    0.0,
+                ),
+                freq_hz: Some(
+                    50.12,
+                ),
+            },
+        ],
+    },
+    Report {
+        created_at: Some(
+            1686961552,
+        ),
+        report_type: Some(
+            NetConsumption,
+        ),
+        cumulative: Some(
+            ReportValues {
+                curr_w: Some(
+                    434.245,
+                ),
+                act_power: Some(
+                    434.245,
+                ),
+                apprnt_pwr: Some(
+                    972.372,
+                ),
+                react_pwr: Some(
+                    -792.063,
+                ),
+                wh_dlvd_cum: Some(
+                    1749552.725,
+                ),
+                wh_rcvd_cum: Some(
+                    1601637.637,
+                ),
+                varh_lag_cum: Some(
+                    17.665,
+                ),
+                varh_lead_cum: Some(
+                    2831880.565,
+                ),
+                vah_cum: Some(
+                    5069070.805,
+                ),
+                rms_voltage: Some(
+                    243.888,
+                ),
+                rms_current: Some(
+                    3.987,
+                ),
+                pwr_factor: Some(
+                    0.44,
+                ),
+                freq_hz: Some(
+                    50.12,
+                ),
+            },
+        ),
+        lines: [
+            ReportValues {
+                curr_w: Some(
+                    434.245,
+                ),
+                act_power: Some(
+                    434.245,
+                ),
+                apprnt_pwr: Some(
+                    972.372,
+                ),
+                react_pwr: Some(
+                    -792.063,
+                ),
+                wh_dlvd_cum: Some(
+                    1749552.725,
+                ),
+                wh_rcvd_cum: Some(
+                    1601637.637,
+                ),
+                varh_lag_cum: Some(
+                    17.665,
+                ),
+                varh_lead_cum: Some(
+                    2831880.565,
+                ),
+                vah_cum: Some(
+                    5069070.805,
+                ),
+                rms_voltage: Some(
+                    243.888,
+                ),
+                rms_current: Some(
+                    3.987,
+                ),
+                pwr_factor: Some(
+                    0.44,
+                ),
+                freq_hz: Some(
+                    50.12,
+                ),
+            },
+        ],
+    },
+]

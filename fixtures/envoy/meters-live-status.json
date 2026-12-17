@@ -1,0 +1,5 @@
+{
+  "name": "meters-live-status",
+  "status_code": 200,
+  "body": "{\"connection\":{\"mqtt_state\":\"connected\",\"prov_state\":\"configured\",\"auth_state\":\"ok\",\"sc_stream\":\"enabled\",\"sc_debug\":\"disabled\"},\"meters\":{\"last_update\":1686081089,\"soc\":0,\"main_relay_state\":1,\"gen_relay_state\":5,\"backup_bat_mode\":1,\"backup_soc\":0,\"pv\":{\"agg_p_mw\":29212,\"agg_s_mva\":248309},\"storage\":{\"agg_p_mw\":0,\"agg_s_mva\":0},\"grid\":{\"agg_p_mw\":340582,\"agg_s_mva\":934790},\"load\":{\"agg_p_mw\":369794,\"agg_s_mva\":1183099},\"generator\":{\"agg_p_mw\":0,\"agg_s_mva\":0}},\"tasks\":{\"task_id\":1813978567,\"timestamp\":1685743309},\"counters\":{\"main_CfgLoad\":1,\"main_CfgChanged\":1,\"main_taskUpdate\":9,\"MqttClient_publish\":280675,\"MqttClient_live_debug\":653,\"MqttClient_respond\":805,\"MqttClient_msgarrvd\":822,\"MqttClient_create\":117899,\"MqttClient_setCallbacks\":117899,\"MqttClient_connect\":117899,\"MqttClient_connect_err\":115608,\"MqttClient_connect_Err\":115608,\"MqttClient_subscribe\":2291,\"SSL_Keys_Create\":117899,\"sc_hdlDataPub\":282509,\"sc_SendStreamCtrl\":1050,\"rest_Status\":71872}}"
+}

@@ -1,0 +1,308 @@
+---
+source: src/meters.rs
+expression: decoded
+---
+[
+    Reading {
+        eid: Some(
+            MeterEid(
+                704643328,
+            ),
+        ),
+        timestamp: Some(
+            1686961582,
+        ),
+        values: ReadingValues {
+            act_energy_dlvd: Some(
+                2485013.736,
+            ),
+            act_energy_rcvd: Some(
+                11887.499,
+            ),
+            apparent_energy: Some(
+                3054495.271,
+            ),
+            react_energy_lagg: Some(
+                795783.451,
+            ),
+            react_energy_lead: Some(
+                0.398,
+            ),
+            instantaneous_demand: Some(
+                0.543,
+            ),
+            active_power: Some(
+                0.543,
+            ),
+            apparent_power: Some(
+                254.202,
+            ),
+            reactive_power: Some(
+                248.806,
+            ),
+            pwr_factor: Some(
+                0.0,
+            ),
+            voltage: Some(
+                244.004,
+            ),
+            current: Some(
+                1.043,
+            ),
+            freq: Some(
+                50.125,
+            ),
+        },
+        channels: [
+            ReadingChannel {
+                eid: Some(
+                    1778385169,
+                ),
+                timestamp: Some(
+                    1686961582,
+                ),
+                values: ReadingValues {
+                    act_energy_dlvd: Some(
+                        2485013.736,
+                    ),
+                    act_energy_rcvd: Some(
+                        11887.499,
+                    ),
+                    apparent_energy: Some(
+                        3054495.271,
+                    ),
+                    react_energy_lagg: Some(
+                        795783.451,
+                    ),
+                    react_energy_lead: Some(
+                        0.398,
+                    ),
+                    instantaneous_demand: Some(
+                        0.543,
+                    ),
+                    active_power: Some(
+                        0.543,
+                    ),
+                    apparent_power: Some(
+                        254.202,
+                    ),
+                    reactive_power: Some(
+                        248.806,
+                    ),
+                    pwr_factor: Some(
+                        0.0,
+                    ),
+                    voltage: Some(
+                        244.004,
+                    ),
+                    current: Some(
+                        1.043,
+                    ),
+                    freq: Some(
+                        50.125,
+                    ),
+                },
+            },
+            ReadingChannel {
+                eid: Some(
+                    1778385170,
+                ),
+                timestamp: Some(
+                    1686961582,
+                ),
+                values: ReadingValues {
+                    act_energy_dlvd: Some(
+                        9.464,
+                    ),
+                    act_energy_rcvd: Some(
+                        1998.651,
+                    ),
+                    apparent_energy: Some(
+                        3232.019,
+                    ),
+                    react_energy_lagg: Some(
+                        301.011,
+                    ),
+                    react_energy_lead: Some(
+                        2.645,
+                    ),
+                    instantaneous_demand: Some(
+                        -0.1,
+                    ),
+                    active_power: Some(
+                        -0.1,
+                    ),
+                    apparent_power: Some(
+                        0.75,
+                    ),
+                    reactive_power: Some(
+                        -0.0,
+                    ),
+                    pwr_factor: Some(
+                        0.0,
+                    ),
+                    voltage: Some(
+                        5.478,
+                    ),
+                    current: Some(
+                        0.137,
+                    ),
+                    freq: Some(
+                        50.125,
+                    ),
+                },
+            },
+        ],
+    },
+    Reading {
+        eid: Some(
+            MeterEid(
+                704643584,
+            ),
+        ),
+        timestamp: Some(
+            1686961582,
+        ),
+        values: ReadingValues {
+            act_energy_dlvd: Some(
+                1749556.395,
+            ),
+            act_energy_rcvd: Some(
+                1601637.637,
+            ),
+            apparent_energy: Some(
+                5069079.041,
+            ),
+            react_energy_lagg: Some(
+                17.665,
+            ),
+            react_energy_lead: Some(
+                2831887.274,
+            ),
+            instantaneous_demand: Some(
+                432.435,
+            ),
+            active_power: Some(
+                432.435,
+            ),
+            apparent_power: Some(
+                971.846,
+            ),
+            reactive_power: Some(
+                -793.38,
+            ),
+            pwr_factor: Some(
+                0.444,
+            ),
+            voltage: Some(
+                244.187,
+            ),
+            current: Some(
+                3.981,
+            ),
+            freq: Some(
+                50.125,
+            ),
+        },
+        channels: [
+            ReadingChannel {
+                eid: Some(
+                    1778385425,
+                ),
+                timestamp: Some(
+                    1686961582,
+                ),
+                values: ReadingValues {
+                    act_energy_dlvd: Some(
+                        1749556.395,
+                    ),
+                    act_energy_rcvd: Some(
+                        1601637.637,
+                    ),
+                    apparent_energy: Some(
+                        5069079.041,
+                    ),
+                    react_energy_lagg: Some(
+                        17.665,
+                    ),
+                    react_energy_lead: Some(
+                        2831887.274,
+                    ),
+                    instantaneous_demand: Some(
+                        432.435,
+                    ),
+                    active_power: Some(
+                        432.435,
+                    ),
+                    apparent_power: Some(
+                        971.846,
+                    ),
+                    reactive_power: Some(
+                        -793.38,
+                    ),
+                    pwr_factor: Some(
+                        0.444,
+                    ),
+                    voltage: Some(
+                        244.187,
+                    ),
+                    current: Some(
+                        3.981,
+                    ),
+                    freq: Some(
+                        50.125,
+                    ),
+                },
+            },
+            ReadingChannel {
+                eid: Some(
+                    1778385426,
+                ),
+                timestamp: Some(
+                    1686961582,
+                ),
+                values: ReadingValues {
+                    act_energy_dlvd: Some(
+                        0.002,
+                    ),
+                    act_energy_rcvd: Some(
+                        6887.628,
+                    ),
+                    apparent_energy: Some(
+                        2848.524,
+                    ),
+                    react_energy_lagg: Some(
+                        273.934,
+                    ),
+                    react_energy_lead: Some(
+                        0.183,
+                    ),
+                    instantaneous_demand: Some(
+                        -0.285,
+                    ),
+                    active_power: Some(
+                        -0.285,
+                    ),
+                    apparent_power: Some(
+                        0.773,
+                    ),
+                    reactive_power: Some(
+                        0.0,
+                    ),
+                    pwr_factor: Some(
+                        -1.0,
+                    ),
+                    voltage: Some(
+                        6.849,
+                    ),
+                    current: Some(
+                        0.112,
+                    ),
+                    freq: Some(
+                        50.125,
+                    ),
+                },
+            },
+        ],
+    },
+]

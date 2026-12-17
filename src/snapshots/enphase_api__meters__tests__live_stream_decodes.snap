@@ -1,0 +1,9 @@
+---
+source: src/meters.rs
+expression: decoded
+---
+LiveStream {
+    sc_stream: Some(
+        "enabled",
+    ),
+}

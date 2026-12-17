@@ -1,0 +1,70 @@
+---
+source: src/meters.rs
+expression: decoded
+---
+[
+    GridReading {
+        channels: [
+            GridChannel {
+                phase: Some(
+                    "L1",
+                ),
+                active_power: Some(
+                    -658.588,
+                ),
+                reactive_power: Some(
+                    -60.154,
+                ),
+                voltage: Some(
+                    229.632,
+                ),
+                current: Some(
+                    2.885,
+                ),
+                freq: Some(
+                    50.0,
+                ),
+            },
+            GridChannel {
+                phase: Some(
+                    "L2",
+                ),
+                active_power: Some(
+                    -676.405,
+                ),
+                reactive_power: Some(
+                    -67.361,
+                ),
+                voltage: Some(
+                    230.234,
+                ),
+                current: Some(
+                    2.939,
+                ),
+                freq: Some(
+                    50.0,
+                ),
+            },
+            GridChannel {
+                phase: Some(
+                    "L3",
+                ),
+                active_power: Some(
+                    -687.344,
+                ),
+                reactive_power: Some(
+                    -62.442,
+                ),
+                voltage: Some(
+                    230.654,
+                ),
+                current: Some(
+                    2.996,
+                ),
+                freq: Some(
+                    50.0,
+                ),
+            },
+        ],
+    },
+]

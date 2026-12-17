@@ -1,0 +1,7 @@
+---
+source: src/meters.rs
+expression: decoded
+---
+CtReversal {
+    fields: {},
+}

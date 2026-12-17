@@ -1,0 +1,50 @@
+---
+source: src/meters.rs
+expression: decoded
+---
+[
+    Ct {
+        eid: Some(
+            MeterEid(
+                704643328,
+            ),
+        ),
+        attach_type: Some(
+            "none",
+        ),
+        primary_amps: Some(
+            0.0,
+        ),
+        secondary_amps: Some(
+            0.0,
+        ),
+        resistor_ohms: Some(
+            0.0,
+        ),
+        turns: Some(
+            0,
+        ),
+    },
+    Ct {
+        eid: Some(
+            MeterEid(
+                704643584,
+            ),
+        ),
+        attach_type: Some(
+            "none",
+        ),
+        primary_amps: Some(
+            0.0,
+        ),
+        secondary_amps: Some(
+            0.0,
+        ),
+        resistor_ohms: Some(
+            0.0,
+        ),
+        turns: Some(
+            0,
+        ),
+    },
+]

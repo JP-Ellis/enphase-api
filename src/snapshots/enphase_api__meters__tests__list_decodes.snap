@@ -1,0 +1,52 @@
+---
+source: src/meters.rs
+expression: decoded
+---
+[
+    Meter {
+        eid: Some(
+            MeterEid(
+                704643328,
+            ),
+        ),
+        state: Some(
+            Enabled,
+        ),
+        measurement_type: Some(
+            Production,
+        ),
+        phase_mode: Some(
+            Three,
+        ),
+        phase_count: Some(
+            1,
+        ),
+        metering_status: Some(
+            Normal,
+        ),
+        status_flags: [],
+    },
+    Meter {
+        eid: Some(
+            MeterEid(
+                704643584,
+            ),
+        ),
+        state: Some(
+            Enabled,
+        ),
+        measurement_type: Some(
+            NetConsumption,
+        ),
+        phase_mode: Some(
+            Three,
+        ),
+        phase_count: Some(
+            1,
+        ),
+        metering_status: Some(
+            Normal,
+        ),
+        status_flags: [],
+    },
+]

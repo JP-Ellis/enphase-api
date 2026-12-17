@@ -1,0 +1,5 @@
+{
+  "name": "meters-get",
+  "status_code": 200,
+  "body": "{\"eid\":704643328,\"state\":\"enabled\",\"measurementType\":\"production\",\"phaseMode\":\"three\",\"phaseCount\":1,\"meteringStatus\":\"normal\",\"statusFlags\":[]}"
+}

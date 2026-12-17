@@ -1,0 +1,5 @@
+{
+  "name": "meters-report-production",
+  "status_code": 200,
+  "body": "{\"createdAt\":1686961670,\"reportType\":\"production\",\"cumulative\":{\"currW\":0.831,\"actPower\":0.831,\"apprntPwr\":255.515,\"reactPwr\":249.574,\"whDlvdCum\":2485013.748,\"whRcvdCum\":11887.499,\"varhLagCum\":795789.55,\"varhLeadCum\":0.398,\"vahCum\":3054501.517,\"rmsVoltage\":244.266,\"rmsCurrent\":1.047,\"pwrFactor\":0.0,\"freqHz\":50.12},\"lines\":[{\"currW\":0.831,\"actPower\":0.831,\"apprntPwr\":255.515,\"reactPwr\":249.574,\"whDlvdCum\":2485013.748,\"whRcvdCum\":11887.499,\"varhLagCum\":795789.55,\"varhLeadCum\":0.398,\"vahCum\":3054501.517,\"rmsVoltage\":244.266,\"rmsCurrent\":1.047,\"pwrFactor\":0.0,\"freqHz\":50.12}]}"
+}

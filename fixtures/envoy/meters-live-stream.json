@@ -1,0 +1,5 @@
+{
+  "name": "meters-live-stream",
+  "status_code": 200,
+  "body": "{\"sc_stream\":\"enabled\"}\n"
+}

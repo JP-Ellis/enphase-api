@@ -24,6 +24,7 @@ use crate::error::{Error, Result, decode};
 use crate::grid_profile::GridProfile;
 use crate::inverters::Inverters;
 use crate::limits::Limits;
+use crate::meters::Meters;
 use crate::system::System;
 use crate::telemetry::Telemetry;
 
@@ -152,6 +153,12 @@ impl Envoy {
     #[inline]
     pub fn telemetry(&self) -> Telemetry {
         Telemetry::new(self.clone())
+    }
+
+    /// Access meter, CT and live-data endpoints.
+    #[inline]
+    pub fn meters(&self) -> Meters {
+        Meters::new(self.clone())
     }
 
     /// Access inverter endpoints.

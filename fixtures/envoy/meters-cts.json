@@ -1,0 +1,5 @@
+{
+  "name": "meters-cts",
+  "status_code": 200,
+  "body": "{\"704643328\":{\"attachType\":\"none\",\"primaryAmps\":0.0,\"secondaryAmps\":0.0,\"resistorOhms\":0.0,\"turns\":0},\"704643584\":{\"attachType\":\"none\",\"primaryAmps\":0.0,\"secondaryAmps\":0.0,\"resistorOhms\":0.0,\"turns\":0}}"
+}
