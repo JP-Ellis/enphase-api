@@ -69,3 +69,95 @@ pub use auth::Token;
 pub use envoy::{Envoy, EnvoyBuilder};
 pub use error::{Error, Result};
 pub use reqwest;
+
+// MARK: Tests
+
+#[cfg(test)]
+mod tests {
+    use core::fmt::Debug;
+
+    use pretty_assertions::assert_eq;
+    use rstest::rstest;
+    use serde::de::DeserializeOwned;
+
+    /// Assert that `{}` decodes to `T::default()`.
+    fn parses_empty_object<T>()
+    where
+        T: DeserializeOwned + Default + PartialEq + Debug,
+    {
+        let decoded: T = serde_json::from_str("{}").expect("an empty object decodes");
+        assert_eq!(decoded, T::default());
+    }
+
+    #[rstest]
+    #[case::system_package(parses_empty_object::<crate::system::Package>)]
+    #[case::system_home(parses_empty_object::<crate::system::Home>)]
+    #[case::system_network_summary(parses_empty_object::<crate::system::NetworkSummary>)]
+    #[case::system_network_interface(parses_empty_object::<crate::system::NetworkInterface>)]
+    #[case::system_comm_summary(parses_empty_object::<crate::system::CommSummary>)]
+    #[case::system_comm_status(parses_empty_object::<crate::system::CommStatus>)]
+    #[case::system_wireless_connection(parses_empty_object::<crate::system::WirelessConnection>)]
+    #[case::system_enpower(parses_empty_object::<crate::system::Enpower>)]
+    #[case::system_device_control(parses_empty_object::<crate::system::DeviceControl>)]
+    #[case::system_data_table(parses_empty_object::<crate::system::DataTable>)]
+    #[case::system_cloud_reporting(parses_empty_object::<crate::system::CloudReporting>)]
+    #[case::system_tariff(parses_empty_object::<crate::system::Tariff>)]
+    #[case::system_currency(parses_empty_object::<crate::system::Currency>)]
+    #[case::system_storage_settings(parses_empty_object::<crate::system::StorageSettings>)]
+    #[case::system_single_rate(parses_empty_object::<crate::system::SingleRate>)]
+    #[case::telemetry_production(parses_empty_object::<crate::telemetry::Production>)]
+    #[case::telemetry_source(parses_empty_object::<crate::telemetry::Source>)]
+    #[case::telemetry_measurements(parses_empty_object::<crate::telemetry::Measurements>)]
+    #[case::telemetry_energy_totals(parses_empty_object::<crate::telemetry::EnergyTotals>)]
+    #[case::telemetry_energy(parses_empty_object::<crate::telemetry::Energy>)]
+    #[case::telemetry_energy_production(parses_empty_object::<crate::telemetry::EnergyProduction>)]
+    #[case::telemetry_energy_consumption(parses_empty_object::<crate::telemetry::EnergyConsumption>)]
+    #[case::telemetry_inverter_output(parses_empty_object::<crate::telemetry::InverterOutput>)]
+    #[case::telemetry_device_data(parses_empty_object::<crate::telemetry::DeviceData>)]
+    #[case::telemetry_channel(parses_empty_object::<crate::telemetry::Channel>)]
+    #[case::telemetry_watt_hours(parses_empty_object::<crate::telemetry::WattHours>)]
+    #[case::telemetry_watts(parses_empty_object::<crate::telemetry::Watts>)]
+    #[case::telemetry_last_reading(parses_empty_object::<crate::telemetry::LastReading>)]
+    #[case::telemetry_lifetime(parses_empty_object::<crate::telemetry::Lifetime>)]
+    #[case::meters_meter(parses_empty_object::<crate::meters::Meter>)]
+    #[case::meters_reading(parses_empty_object::<crate::meters::Reading>)]
+    #[case::meters_reading_channel(parses_empty_object::<crate::meters::ReadingChannel>)]
+    #[case::meters_reading_values(parses_empty_object::<crate::meters::ReadingValues>)]
+    #[case::meters_ct(parses_empty_object::<crate::meters::Ct>)]
+    #[case::meters_ct_reversal(parses_empty_object::<crate::meters::CtReversal>)]
+    #[case::meters_storage_ct(parses_empty_object::<crate::meters::StorageCt>)]
+    #[case::meters_report(parses_empty_object::<crate::meters::Report>)]
+    #[case::meters_report_values(parses_empty_object::<crate::meters::ReportValues>)]
+    #[case::meters_grid_reading(parses_empty_object::<crate::meters::GridReading>)]
+    #[case::meters_grid_channel(parses_empty_object::<crate::meters::GridChannel>)]
+    #[case::meters_live_status(parses_empty_object::<crate::meters::LiveStatus>)]
+    #[case::meters_live_connection(parses_empty_object::<crate::meters::LiveConnection>)]
+    #[case::meters_live_values(parses_empty_object::<crate::meters::LiveValues>)]
+    #[case::meters_live_power(parses_empty_object::<crate::meters::LivePower>)]
+    #[case::meters_live_tasks(parses_empty_object::<crate::meters::LiveTasks>)]
+    #[case::meters_live_stream(parses_empty_object::<crate::meters::LiveStream>)]
+    #[case::meters_stream_frame(parses_empty_object::<crate::meters::StreamFrame>)]
+    #[case::meters_phases(parses_empty_object::<crate::meters::Phases>)]
+    #[case::inverters_device_status(parses_empty_object::<crate::inverters::DeviceStatus>)]
+    #[case::inverters_status_counters(parses_empty_object::<crate::inverters::StatusCounters>)]
+    #[case::inverters_device_counters(parses_empty_object::<crate::inverters::DeviceCounters>)]
+    #[case::inverters_status_table(parses_empty_object::<crate::inverters::StatusTable>)]
+    #[case::inverters_scan_status(parses_empty_object::<crate::inverters::ScanStatus>)]
+    #[case::inverters_scan_result(parses_empty_object::<crate::inverters::ScanResult>)]
+    #[case::limits_secondary_control(parses_empty_object::<crate::limits::SecondaryControl>)]
+    #[case::limits_power_export_flag(parses_empty_object::<crate::limits::PowerExportFlag>)]
+    #[case::limits_power_control(parses_empty_object::<crate::limits::PowerControl>)]
+    #[case::limits_pcs_offering(parses_empty_object::<crate::limits::PcsOffering>)]
+    #[case::limits_distributed_energy(parses_empty_object::<crate::limits::DistributedEnergy>)]
+    #[case::grid_profile_profile_policy(parses_empty_object::<crate::grid_profile::ProfilePolicy>)]
+    #[case::grid_profile_profile_details(parses_empty_object::<crate::grid_profile::ProfileDetails>)]
+    #[case::grid_profile_details_language(parses_empty_object::<crate::grid_profile::DetailsLanguage>)]
+    #[case::grid_profile_parameter_group(parses_empty_object::<crate::grid_profile::ParameterGroup>)]
+    #[case::grid_profile_parameter(parses_empty_object::<crate::grid_profile::Parameter>)]
+    #[case::grid_profile_inverter_phases(parses_empty_object::<crate::grid_profile::InverterPhases>)]
+    #[case::grid_profile_inverter_status(parses_empty_object::<crate::grid_profile::InverterStatus>)]
+    #[case::grid_profile_profile_definition(parses_empty_object::<crate::grid_profile::ProfileDefinition>)]
+    fn parses_minimal_body(#[case] check: fn()) {
+        check();
+    }
+}

@@ -13,6 +13,10 @@
 #   ENVOY_NAME
 #   ENVOY_SERIAL_NUMBER
 #   ENVOY_UNCOMMISSIONED (optional, `true` or `false`; default `false`)
+#   ENVOY_LOCAL_ID (optional; needed for the power-state fixtures)
+#
+# Against the gateway, only GET requests are sent unless --with-writes is
+# given.
 #
 set -euo pipefail
 
@@ -24,6 +28,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 FIXTURES_DIR="$PROJECT_ROOT/fixtures"
 ENTREZ_BASE_URL="${ENTREZ_BASE_URL:-https://entrez.enphaseenergy.com}"
+ENLIGHTEN_BASE_URL="${ENLIGHTEN_BASE_URL:-https://enlighten.enphaseenergy.com}"
 ENVOY_UNCOMMISSIONED="${ENVOY_UNCOMMISSIONED:-false}"
 TMP_DIR=$(mktemp -d)
 COOKIE_JAR="$TMP_DIR/cookies.txt"
@@ -39,6 +44,8 @@ debug "Temporary directory: $TMP_DIR"
 ################################################################################
 
 DRY_RUN=false
+WITH_WRITES=false
+TOKEN_SOURCE=enlighten
 
 ################################################################################
 ## Cleanup
@@ -184,6 +191,27 @@ sanitize_timestamps() {
     sed -E 's/[dD]ate: [A-Z][a-z]{2}, [0-9]{1,2} [A-Z][a-z]{2} [0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2} GMT/Date: Mon, 01 Jan 2024 00:00:00 GMT/g'
 }
 
+# Sanitize serial numbers in content
+#
+# Applies the serial map built by build_serial_map: the gateway serial
+# becomes 121212121212 and each device serial becomes 1212121212NN, so
+# distinct devices stay distinct across every fixture.
+#
+# Usage:
+#   sanitize_serials <content>
+#
+# Arguments:
+#   $1 - The content to sanitize
+#
+sanitize_serials() {
+  local content="$1"
+  if [[ -s "$TMP_DIR/serials.sed" ]]; then
+    echo "$content" | sed -E -f "$TMP_DIR/serials.sed"
+  else
+    echo "$content" | sed -E "s/$ENVOY_SERIAL_NUMBER/121212121212/g"
+  fi
+}
+
 ################################################################################
 ## HTTP Utilities
 ################################################################################
@@ -240,12 +268,14 @@ save_fixture() {
   sanitized_body=$(sanitize_cookies "$sanitized_body")
   sanitized_body=$(sanitize_csrf "$sanitized_body")
   sanitized_body=$(sanitize_script_ids "$sanitized_body")
+  sanitized_body=$(sanitize_serials "$sanitized_body")
 
   local sanitized_headers
   sanitized_headers=$(sanitize_cookies "$headers")
   sanitized_headers=$(sanitize_csrf "$sanitized_headers")
   sanitized_headers=$(sanitize_server_version "$sanitized_headers")
   sanitized_headers=$(sanitize_timestamps "$sanitized_headers")
+  sanitized_headers=$(sanitize_serials "$sanitized_headers")
 
   # Create JSON structure
   local json_content
@@ -407,10 +437,51 @@ capture_entrez_generate_token() {
   if [[ -z $token ]]; then
     err "Failed to extract JWT token from response"
   fi
-  echo "$token" >"$TMP_DIR/jwt_token.txt"
-  info "Extracted JWT token for Envoy authentication"
+  if [[ $TOKEN_SOURCE == entrez-form ]]; then
+    echo "$token" >"$TMP_DIR/jwt_token.txt"
+    info "Using the Entrez form token for Envoy authentication"
+  fi
 
   save_fixture entrez "generate-token-success" "$output"
+}
+
+# Capture an Enlighten login and Entrez token for the JSON token flow
+#
+# Logs in to Enlighten with login.json, then exchanges the session id for
+# a token at Entrez /tokens. With --token-source enlighten, this token is
+# the one used against the gateway.
+#
+capture_enlighten_token() {
+  info "Capturing Enlighten login and Entrez token (JSON flow)..."
+
+  local login
+  login=$(capture_curl \
+    -X POST \
+    --data-urlencode "user[email]=$ENTREZ_USERNAME" \
+    --data-urlencode "user[password]=$ENTREZ_PASSWORD" \
+    "$ENLIGHTEN_BASE_URL/login/login.json")
+  local session_id
+  session_id=$(jq -r '.session_id // empty' "${login}_stdout.txt")
+  if [[ -z $session_id ]]; then
+    err "Enlighten login returned no session_id"
+  fi
+  save_fixture enlighten "login-success" "$login"
+
+  local body
+  body=$(jq -n --arg session_id "$session_id" --arg serial_num "$ENVOY_SERIAL_NUMBER" \
+    --arg username "$ENTREZ_USERNAME" \
+    '{session_id: $session_id, serial_num: $serial_num, username: $username}')
+  local tokens
+  tokens=$(capture_curl \
+    -X POST \
+    -H "Content-Type: application/json" \
+    --data-raw "$body" \
+    "$ENTREZ_BASE_URL/tokens")
+  if [[ $TOKEN_SOURCE == enlighten ]]; then
+    xargs <"${tokens}_stdout.txt" >"$TMP_DIR/jwt_token.txt"
+    info "Using the Enlighten token for Envoy authentication"
+  fi
+  save_fixture entrez "tokens-success" "$tokens"
 }
 
 ################################################################################
@@ -452,6 +523,117 @@ capture_envoy_authenticate_invalid() {
     "https://$ENVOY_HOST/auth/check_jwt")
 
   save_fixture envoy "authenticate-invalid" "$output"
+}
+
+# Read-only gateway endpoints, as `fixture-name|path`
+#
+# Mirrors the scope table in the endpoint coverage spec. Meter paths use
+# 704643328, the production meter id every gateway assigns.
+ENVOY_GET_ENDPOINTS=(
+  "info|/info"
+  "home|/home.json"
+  "inventory|/inventory.json"
+  "datatab-events|/datatab/event_dt.rb"
+  "datatab-inventory|/datatab/inventory_dt"
+  "datatab-dcc|/datatab/admin_dcc_display_dt"
+  "peb-reportsettings|/ivp/peb/reportsettings"
+  "tariff|/admin/lib/tariff.json"
+  "production-json|/production.json?details=1"
+  "v1-production|/api/v1/production"
+  "v1-production-inverters|/api/v1/production/inverters"
+  "pdm-energy|/ivp/pdm/energy"
+  "pdm-device-data|/ivp/pdm/device_data"
+  "meters-list|/ivp/meters"
+  "meters-get|/ivp/meters/704643328"
+  "meters-readings|/ivp/meters/readings"
+  "meters-reading|/ivp/meters/readings/704643328"
+  "meters-cts|/ivp/meters/cts"
+  "meters-ct|/ivp/meters/cts/704643328"
+  "meters-ctreversal|/ivp/meters/ctreversal/704643328"
+  "meters-storage-setting|/ivp/meters/storage_setting"
+  "meters-reports|/ivp/meters/reports/"
+  "meters-report-consumption|/ivp/meters/reports/consumption"
+  "meters-report-production|/ivp/meters/reports/production"
+  "meters-grid-reading|/ivp/meters/gridReading"
+  "meters-live-status|/ivp/livedata/status"
+  "meters-live-stream|/ivp/livedata/stream"
+  "mod-devlist|/ivp/mod"
+  "peb-devstatus|/ivp/peb/devstatus"
+  "peb-newscan|/ivp/peb/newscan"
+  "pcu-comm-check|/installer/pcu_comm_check"
+  "dpel-get|/ivp/ss/dpel"
+  "pvlimit|/ivp/sc/pvlimit"
+  "sc-status|/ivp/sc/status"
+  "pel-settings|/ivp/ss/pel_settings"
+  "pcs-settings|/ivp/ss/pcs_settings"
+  "der-settings|/ivp/ss/der_settings"
+  "agf-index-full|/installer/agf/index.json"
+  "agf-details|/installer/agf/details.json"
+  "agf-inverters-phase|/installer/agf/inverters_phase.rb"
+  "agf-inverters-status|/installer/agf/inverters_status.json"
+)
+
+# Build the serial map used by sanitize_serials
+#
+# Reads /inventory.json and maps each device serial to 1212121212NN, in
+# inventory order, after the gateway serial to 121212121212.
+#
+build_serial_map() {
+  info "Building the serial number map..."
+
+  local output
+  output=$(capture_curl \
+    -X GET \
+    -H "Authorization: Bearer $(cat "$TMP_DIR/jwt_token.txt")" \
+    "https://$ENVOY_HOST/inventory.json" \
+    --with-cookies)
+
+  echo "s/$ENVOY_SERIAL_NUMBER/121212121212/g" >"$TMP_DIR/serials.sed"
+  local index=0 serial
+  while read -r serial; do
+    [[ -z $serial || $serial == "$ENVOY_SERIAL_NUMBER" ]] && continue
+    index=$((index + 1))
+    printf 's/%s/1212121212%02d/g\n' "$serial" "$index" >>"$TMP_DIR/serials.sed"
+  done < <(jq -r '.[].devices[].serial_num' "${output}_stdout.txt")
+  info "Mapped $index device serial numbers"
+}
+
+# Capture every read-only gateway endpoint
+#
+# Issues a GET for each entry of ENVOY_GET_ENDPOINTS, then for the
+# selected grid profile's definition.
+#
+capture_envoy_reads() {
+  local token entry name path
+  token=$(cat "$TMP_DIR/jwt_token.txt")
+  for entry in "${ENVOY_GET_ENDPOINTS[@]}"; do
+    name=${entry%%|*}
+    path=${entry#*|}
+    info "Capturing GET $path..."
+    local output
+    output=$(capture_curl \
+      -X GET \
+      -H "Authorization: Bearer $token" \
+      "https://$ENVOY_HOST$path" \
+      --with-cookies)
+    save_fixture envoy "$name" "$output"
+  done
+
+  local profile name_part version_part
+  profile=$(curl -k -s -S -b "$COOKIE_JAR" -H "Authorization: Bearer $token" \
+    "https://$ENVOY_HOST/installer/agf/index.json" | jq -r '.selected_profile // empty')
+  if [[ -n $profile ]]; then
+    name_part=$(jq -rn --arg v "${profile%:*}" '$v | @uri')
+    version_part=$(jq -rn --arg v "${profile##*:}" '$v | @uri')
+    info "Capturing GET /ivp/grest/profile for the selected profile..."
+    local output
+    output=$(capture_curl \
+      -X GET \
+      -H "Authorization: Bearer $token" \
+      "https://$ENVOY_HOST/ivp/grest/profile/$name_part/$version_part" \
+      --with-cookies)
+    save_fixture envoy "grest-profile" "$output"
+  fi
 }
 
 # Capture Envoy set power state (ON)
@@ -503,6 +685,15 @@ parse_args() {
       warn "Running in dry-run mode - no files will be saved"
       shift
       ;;
+    --with-writes)
+      WITH_WRITES=true
+      warn "Writes enabled: the power-state capture sends a PUT to the gateway"
+      shift
+      ;;
+    --token-source)
+      TOKEN_SOURCE="${2:-}"
+      shift 2
+      ;;
     -h | --help)
       cat <<EOF
 Usage: $0 [OPTIONS]
@@ -510,8 +701,10 @@ Usage: $0 [OPTIONS]
 Capture HTTP request/response pairs from Enphase APIs for test fixtures.
 
 Options:
-  --dry-run    Preview fixtures without saving to disk
-  -h, --help   Show this help message
+  --dry-run              Preview fixtures without saving to disk
+  --token-source SOURCE  Token for the gateway: enlighten (default) or entrez-form
+  --with-writes          Also capture set-power-on, which sends a PUT to the gateway
+  -h, --help             Show this help message
 
 Environment variables (required):
   ENTREZ_USERNAME       Your Enphase account username
@@ -519,9 +712,9 @@ Environment variables (required):
   ENVOY_HOST            Your Envoy device hostname/IP
   ENVOY_NAME            Your Envoy site name
   ENVOY_SERIAL_NUMBER   Your Envoy device serial number
-  ENVOY_LOCAL_ID        Your Envoy device local ID (i.e., after /ivp/mod/)
 
 Environment variables (optional):
+  ENVOY_LOCAL_ID        A device's local ID (after /ivp/mod/), for the power fixtures
   ENVOY_UNCOMMISSIONED  Request an uncommissioned token: true or false (default)
 
 Example:
@@ -554,7 +747,9 @@ main() {
   assert_env ENVOY_HOST
   assert_env ENVOY_NAME
   assert_env ENVOY_SERIAL_NUMBER
-  assert_env ENVOY_LOCAL_ID
+  if [[ $TOKEN_SOURCE != enlighten && $TOKEN_SOURCE != entrez-form ]]; then
+    err "--token-source must be enlighten or entrez-form"
+  fi
   if [[ $ENVOY_UNCOMMISSIONED != true && $ENVOY_UNCOMMISSIONED != false ]]; then
     err "ENVOY_UNCOMMISSIONED must be true or false"
   fi
@@ -565,6 +760,7 @@ main() {
   # Create fixture directories
   if [[ $DRY_RUN == false ]]; then
     ensure mkdir -p "$FIXTURES_DIR/entrez"
+    ensure mkdir -p "$FIXTURES_DIR/enlighten"
     ensure mkdir -p "$FIXTURES_DIR/envoy"
   fi
 
@@ -573,13 +769,20 @@ main() {
   capture_entrez_login_success
   capture_entrez_login_failure
   capture_entrez_generate_token
+  capture_enlighten_token
 
   # Capture Envoy fixtures
   info "=== Capturing Envoy Fixtures ==="
   capture_envoy_authenticate_valid
+  build_serial_map
   capture_envoy_authenticate_invalid
-  capture_envoy_set_power_on
-  capture_envoy_get_power_state
+  capture_envoy_reads
+  if [[ -n ${ENVOY_LOCAL_ID:-} ]]; then
+    capture_envoy_get_power_state
+    if [[ $WITH_WRITES == true ]]; then
+      capture_envoy_set_power_on
+    fi
+  fi
 
   info "Fixture generation complete!"
 
