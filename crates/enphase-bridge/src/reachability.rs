@@ -5,9 +5,9 @@
 //! failed" (an HTTP status or an unparsable body). The former drives every
 //! control entity offline and the reachability sensor off; the latter drops only
 //! the one affected entity. [`classify`] draws that line from the library's
-//! [`EnphaseError`] taxonomy.
+//! [`Error`] taxonomy.
 
-use enphase_api::EnphaseError;
+use enphase_api::Error;
 
 /// Whether the Envoy was reachable when an operation failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,10 +24,10 @@ pub enum Reachability {
 /// Classify an error as connection-level unreachable or operation-failed.
 ///
 /// Only a connection-level `reqwest` failure carried by
-/// [`EnphaseError::Http`] counts as [`Unreachable`](Reachability::Unreachable):
+/// [`Error::Transport`] counts as [`Unreachable`](Reachability::Unreachable):
 /// a refused connection, a timeout, or a request that never received a response.
-/// Every other variant — an HTTP status, an unparsable body, an I/O or
-/// configuration error — and any non-[`EnphaseError`] means the box answered (or
+/// Every other variant — an HTTP status, an unparsable body, an authentication,
+/// I/O or input error — and any non-[`Error`] means the box answered (or
 /// the failure is ambiguous), so it is [`Reachable`](Reachability::Reachable):
 /// the less-destructive reading drops one entity, not all.
 ///
@@ -42,8 +42,8 @@ pub enum Reachability {
 #[inline]
 #[must_use]
 pub fn classify(error: &anyhow::Error) -> Reachability {
-    match error.downcast_ref::<EnphaseError>() {
-        Some(EnphaseError::Http(re)) => classify_http(re),
+    match error.downcast_ref::<Error>() {
+        Some(Error::Transport(re)) => classify_http(re),
         _ => Reachability::Reachable,
     }
 }
@@ -78,9 +78,16 @@ mod tests {
     #[test]
     fn classify_operation_failures_are_reachable() {
         for err in [
-            EnphaseError::InvalidResponse("bad".to_owned()),
-            EnphaseError::Unauthorized("401".to_owned()),
-            EnphaseError::JsonError(serde_json::from_str::<i32>("x").expect_err("invalid json")),
+            Error::Status {
+                method: reqwest::Method::GET,
+                path: "/ivp/mod".to_owned(),
+                status: reqwest::StatusCode::UNAUTHORIZED,
+            },
+            Error::Rejected {
+                path: "/ivp/ss/dpel".to_owned(),
+                message: "refused".to_owned(),
+            },
+            Error::InvalidInput("bad".to_owned()),
         ] {
             assert_eq!(classify(&anyhow::Error::new(err)), Reachability::Reachable);
         }

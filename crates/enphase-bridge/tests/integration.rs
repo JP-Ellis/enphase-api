@@ -5,7 +5,8 @@
 
 #![cfg(test)]
 
-use enphase_api::{Credentials, Entrez, Envoy};
+use enphase_api::Envoy;
+use enphase_api::auth::Enlighten;
 use enphase_bridge::{
     BridgeTopics, EnphaseControls as _, EnvoyControls, Reachability, StateCache, classify,
     poll_once,
@@ -21,14 +22,16 @@ use pretty_assertions::assert_eq;
 #[ignore = "requires a live Envoy device and credentials (phase 2)"]
 async fn envoy_controls_end_to_end() {
     let host = std::env::var("ENVOY_HOST").expect("ENVOY_HOST is set");
-    let credentials = Credentials::new(
-        std::env::var("ENPHASE_USERNAME").expect("ENPHASE_USERNAME is set"),
-        std::env::var("ENPHASE_PASSWORD").expect("ENPHASE_PASSWORD is set"),
-        std::env::var("ENPHASE_SITE_NAME").expect("ENPHASE_SITE_NAME is set"),
-        std::env::var("ENPHASE_SERIAL_NUMBER").expect("ENPHASE_SERIAL_NUMBER is set"),
-    );
-
-    let controls = EnvoyControls::new(Envoy::with_auth(host, Entrez::default(), credentials));
+    let envoy = Envoy::builder()
+        .host(&host)
+        .token_provider(Enlighten::new(
+            std::env::var("ENPHASE_USERNAME").expect("ENPHASE_USERNAME is set"),
+            std::env::var("ENPHASE_PASSWORD").expect("ENPHASE_PASSWORD is set"),
+            std::env::var("ENPHASE_SERIAL_NUMBER").expect("ENPHASE_SERIAL_NUMBER is set"),
+        ))
+        .build()
+        .expect("Envoy builds");
+    let controls = EnvoyControls::new(envoy);
 
     let panels = controls.panels_state().await.expect("read panels state");
     let export_limit = controls
@@ -49,9 +52,10 @@ async fn envoy_controls_end_to_end() {
 /// network-free, so it runs in CI.
 #[tokio::test]
 async fn classify_connection_error_is_unreachable() {
-    let envoy = Envoy::new("127.0.0.1:1");
+    let envoy = Envoy::new("127.0.0.1:1").expect("Envoy builds");
     let err = envoy
-        .get_inverters()
+        .inverters()
+        .list()
         .await
         .expect_err("connection to 127.0.0.1:1 is refused");
     assert_eq!(classify(&err.into()), Reachability::Unreachable);
@@ -66,7 +70,7 @@ async fn classify_connection_error_is_unreachable() {
 /// in CI.
 #[tokio::test]
 async fn poll_once_unreachable_drops_everything() {
-    let controls = EnvoyControls::new(Envoy::new("127.0.0.1:1"));
+    let controls = EnvoyControls::new(Envoy::new("127.0.0.1:1").expect("Envoy builds"));
     let mut cache = StateCache::new(1);
     cache.mark_reachable();
     poll_once(&controls, &mut cache).await;

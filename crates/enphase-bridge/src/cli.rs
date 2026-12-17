@@ -32,6 +32,17 @@ fn parse_export_limit_max(value: &str) -> Result<f64, String> {
     }
 }
 
+/// How the bridge obtains its Envoy token.
+#[derive(clap::ValueEnum, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TokenSource {
+    /// Log in to Enlighten and request a token for the Envoy serial.
+    #[default]
+    Enlighten,
+    /// Submit the Entrez token form; needs `--site-name`.
+    EntrezForm,
+}
+
 /// The `enphase-bridge` command-line arguments.
 ///
 /// With no subcommand the bridge runs; the Enphase identity arguments are then
@@ -59,7 +70,16 @@ pub struct Args {
     #[arg(long, env = "ENVOY_HOST")]
     pub host: Option<String>,
 
-    /// The site name the token is generated for.
+    /// How to obtain the Envoy token.
+    #[arg(
+        long,
+        env = "ENPHASE_TOKEN_SOURCE",
+        value_enum,
+        default_value_t = TokenSource::Enlighten
+    )]
+    pub token_source: TokenSource,
+
+    /// The site name the token is generated for (`entrez-form` only).
     #[arg(long, env = "ENPHASE_SITE_NAME")]
     pub site_name: Option<String>,
 
@@ -67,14 +87,9 @@ pub struct Args {
     #[arg(long, env = "ENPHASE_SERIAL_NUMBER")]
     pub serial_number: Option<String>,
 
-    /// Whether the system is commissioned (affects token acquisition).
-    #[arg(
-        long,
-        env = "ENPHASE_COMMISSIONED",
-        action = clap::ArgAction::Set,
-        default_value_t = true
-    )]
-    pub commissioned: bool,
+    /// Whether the system is commissioned (`entrez-form` only; default `true`).
+    #[arg(long, env = "ENPHASE_COMMISSIONED", action = clap::ArgAction::Set)]
+    pub commissioned: Option<bool>,
 
     /// Optional path to a `0600` on-disk token cache.
     #[arg(long, env = "ENPHASE_TOKEN_CACHE")]
@@ -145,6 +160,52 @@ pub struct Args {
     pub command: Option<Command>,
 }
 
+impl Args {
+    /// Parse the process arguments and exit with a usage error if they are
+    /// inconsistent.
+    #[inline]
+    #[must_use]
+    pub fn parse_validated() -> Self {
+        Self::try_parse_validated_from(std::env::args_os()).unwrap_or_else(|err| err.exit())
+    }
+
+    /// Parse `args` and check the token-source constraints.
+    ///
+    /// `--site-name` is required with `entrez-form`; `--site-name` and
+    /// `--commissioned` are rejected with `enlighten`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a clap error if parsing fails or the combination is invalid.
+    #[inline]
+    pub fn try_parse_validated_from<I, T>(args: I) -> Result<Self, clap::Error>
+    where
+        I: IntoIterator<Item = T>,
+        T: Into<std::ffi::OsString> + Clone,
+    {
+        use clap::error::ErrorKind;
+        use clap::{CommandFactory as _, Parser as _};
+
+        let parsed = Self::try_parse_from(args)?;
+        let problem = match parsed.token_source {
+            TokenSource::EntrezForm if parsed.site_name.is_none() => {
+                Some("--token-source entrez-form requires --site-name")
+            }
+            TokenSource::Enlighten if parsed.site_name.is_some() => {
+                Some("--site-name applies only with --token-source entrez-form")
+            }
+            TokenSource::Enlighten if parsed.commissioned.is_some() => {
+                Some("--commissioned applies only with --token-source entrez-form")
+            }
+            TokenSource::Enlighten | TokenSource::EntrezForm => None,
+        };
+        match problem {
+            Some(message) => Err(Self::command().error(ErrorKind::ArgumentConflict, message)),
+            None => Ok(parsed),
+        }
+    }
+}
+
 /// The bridge's subcommands.
 #[derive(clap::Subcommand, Debug)]
 #[non_exhaustive]
@@ -160,6 +221,7 @@ mod tests {
     use clap::Parser as _;
 
     use pretty_assertions::assert_eq;
+    use rstest::rstest;
 
     #[test]
     fn cli_parses_defaults() {
@@ -171,8 +233,6 @@ mod tests {
             "pass",
             "--host",
             "envoy.local",
-            "--site-name",
-            "Site",
             "--serial-number",
             "121212121212",
         ])
@@ -192,8 +252,6 @@ mod tests {
             "pass",
             "--host",
             "envoy.local",
-            "--site-name",
-            "Site",
             "--serial-number",
             "121212121212",
         ])
@@ -214,8 +272,6 @@ mod tests {
                 "pass",
                 "--host",
                 "envoy.local",
-                "--site-name",
-                "Site",
                 "--serial-number",
                 "121212121212",
                 "--export-limit-max",
@@ -235,8 +291,6 @@ mod tests {
             "pass",
             "--host",
             "envoy.local",
-            "--site-name",
-            "Site",
             "--serial-number",
             "121212121212",
             "--export-limit-max",
@@ -256,8 +310,6 @@ mod tests {
             "pass",
             "--host",
             "envoy.local",
-            "--site-name",
-            "Site",
             "--serial-number",
             "121212121212",
             "--poll-failure-threshold",
@@ -267,23 +319,43 @@ mod tests {
     }
 
     #[test]
-    fn commissioned_flag_accepts_false() {
-        let args = Args::try_parse_from([
+    fn commissioned_flag_accepts_false_with_entrez_form() {
+        let args = Args::try_parse_validated_from([
             "enphase-bridge",
-            "--username",
-            "user",
-            "--password",
-            "pass",
-            "--host",
-            "envoy.local",
+            "--token-source",
+            "entrez-form",
             "--site-name",
             "Site",
-            "--serial-number",
-            "121212121212",
             "--commissioned",
             "false",
         ])
         .expect("args parse");
-        assert!(!args.commissioned);
+        assert_eq!(args.commissioned, Some(false));
+    }
+
+    #[rstest]
+    #[case::enlighten_minimal(&[], true)]
+    #[case::enlighten_explicit(&["--token-source", "enlighten"], true)]
+    #[case::entrez_form_with_site_name(
+        &["--token-source", "entrez-form", "--site-name", "Site"],
+        true
+    )]
+    #[case::entrez_form_uncommissioned(
+        &["--token-source", "entrez-form", "--site-name", "Site", "--commissioned", "false"],
+        true
+    )]
+    #[case::entrez_form_without_site_name(&["--token-source", "entrez-form"], false)]
+    #[case::enlighten_with_site_name(&["--site-name", "Site"], false)]
+    #[case::enlighten_with_commissioned(&["--commissioned", "false"], false)]
+    fn token_source_args(#[case] extra: &[&str], #[case] valid: bool) {
+        let mut argv = vec!["enphase-bridge"];
+        argv.extend_from_slice(extra);
+        assert_eq!(Args::try_parse_validated_from(argv).is_ok(), valid);
+    }
+
+    #[test]
+    fn token_source_defaults_to_enlighten() {
+        let args = Args::try_parse_validated_from(["enphase-bridge"]).expect("args parse");
+        assert_eq!(args.token_source, TokenSource::Enlighten);
     }
 }

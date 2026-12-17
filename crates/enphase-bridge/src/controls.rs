@@ -11,7 +11,8 @@ use async_trait::async_trait;
 use tracing::warn;
 
 use enphase_api::Envoy;
-use enphase_api::models::PowerState;
+use enphase_api::limits::{ExportLimit as DeviceExportLimit, LimitMode};
+use enphase_api::types::PowerState;
 
 /// The export-limit (DPEL) state read back from the device.
 #[derive(Debug, Clone, PartialEq)]
@@ -191,8 +192,9 @@ impl EnphaseControls for EnvoyControls {
     #[inline]
     async fn set_panels(&self, on: bool) -> anyhow::Result<()> {
         let state = if on { PowerState::On } else { PowerState::Off };
-        let serials = self.envoy.get_inverters().await?;
-        if serials.is_empty() {
+        let inverters = self.envoy.inverters();
+        let list = inverters.list().await?;
+        if list.is_empty() {
             warn!("no inverters enumerated; panels command had no effect");
         }
 
@@ -203,14 +205,14 @@ impl EnphaseControls for EnvoyControls {
         // layers compound: this one heals a lone inverter without redoing the
         // array, the outer one re-attempts the array as a unit.
         let mut first_error: Option<anyhow::Error> = None;
-        for serial in serials {
+        for inverter in list {
             let outcome = retry(2, || async {
-                self.envoy.set_power_state(&serial, state).await?;
+                inverters.set_power(inverter.eid(), state).await?;
                 Ok(())
             })
             .await;
             if let Err(err) = outcome {
-                warn!("failed to set inverter {serial}: {err:#}");
+                warn!("failed to set inverter {}: {err:#}", inverter.serial());
                 if first_error.is_none() {
                     first_error = Some(err);
                 }
@@ -225,38 +227,44 @@ impl EnphaseControls for EnvoyControls {
 
     #[inline]
     async fn panels_state(&self) -> anyhow::Result<bool> {
-        let serials = self.envoy.get_inverters().await?;
-        let mut states = Vec::with_capacity(serials.len());
-        for serial in serials {
-            states.push(self.envoy.get_power_state(serial).await?);
+        let inverters = self.envoy.inverters();
+        let list = inverters.list().await?;
+        let mut states = Vec::with_capacity(list.len());
+        for inverter in list {
+            states.push(inverters.power(inverter.eid()).await? == PowerState::On);
         }
         Ok(quorum_on(&states))
     }
 
     #[inline]
     async fn set_export_limit(&self, watts: f64) -> anyhow::Result<()> {
-        self.envoy.set_export_limit(watts).await?;
+        self.envoy
+            .limits()
+            .set_export_limit(&DeviceExportLimit::export(watts))
+            .await?;
         Ok(())
     }
 
     #[inline]
     async fn disable_export_limit(&self) -> anyhow::Result<()> {
-        self.envoy.disable_dpel().await?;
+        let limits = self.envoy.limits();
+        let current = limits.export_limit().await?;
+        limits.set_export_limit(&current.disabled()).await?;
         Ok(())
     }
 
     #[inline]
     async fn export_limit_state(&self) -> anyhow::Result<ExportLimit> {
-        let dpel = self.envoy.get_dpel().await?;
+        let limit = self.envoy.limits().export_limit().await?;
         Ok(ExportLimit {
-            enabled: dpel.enable && dpel.export_limit,
-            limit_w: dpel.limit_value_w,
+            enabled: limit.is_enabled() && limit.mode() == LimitMode::Export,
+            limit_w: limit.limit_w().unwrap_or_default(),
         })
     }
 
     #[inline]
     async fn grid_profiles(&self) -> anyhow::Result<GridProfiles> {
-        let index = self.envoy.get_grid_profiles().await?;
+        let index = self.envoy.grid_profile().list().await?;
         Ok(GridProfiles {
             selected_id: index.selected_profile_id,
             available: index
@@ -269,7 +277,7 @@ impl EnphaseControls for EnvoyControls {
 
     #[inline]
     async fn select_grid_profile(&self, id: &str) -> anyhow::Result<()> {
-        self.envoy.select_grid_profile(id).await?;
+        self.envoy.grid_profile().select(id).await?;
         Ok(())
     }
 }
@@ -279,6 +287,9 @@ mod tests {
     use super::*;
 
     use pretty_assertions::assert_eq;
+    use serde_json::json;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
 
     #[test]
     fn quorum_on_all_true() {
@@ -345,5 +356,71 @@ mod tests {
         mock.expect_panels_state().returning(|| Ok(true));
         let state = mock.panels_state().await.expect("panels_state succeeds");
         assert!(state);
+    }
+
+    fn controls_for(server: &MockServer) -> EnvoyControls {
+        let url = reqwest::Url::parse(&server.uri()).expect("mock server URL");
+        let envoy = Envoy::builder()
+            .base_url(url)
+            .build()
+            .expect("Envoy builds");
+        EnvoyControls::new(envoy)
+    }
+
+    async fn mount_inverters(server: &MockServer) {
+        Mock::given(method("GET"))
+            .and(path("/ivp/mod"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "devlist": [
+                    {"id": {"devtype": "pcu", "serialnum": "111", "ctrl_eid": 100_i32}},
+                    {"id": {"devtype": "meter", "serialnum": "MTR", "ctrl_eid": 200_i32}},
+                    {"id": {"devtype": "pcu", "serialnum": "222", "ctrl_eid": 300_i32}},
+                ]
+            })))
+            .mount(server)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn set_panels_addresses_each_inverter_by_control_eid() {
+        let server = MockServer::start().await;
+        mount_inverters(&server).await;
+        Mock::given(method("PUT"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+            .mount(&server)
+            .await;
+
+        let controls = controls_for(&server);
+        controls.set_panels(false).await.expect("panels switch off");
+
+        let requests = server.received_requests().await.expect("recording is on");
+        let mut put_paths: Vec<_> = requests
+            .iter()
+            .filter(|request| request.method == wiremock::http::Method::PUT)
+            .map(|request| request.url.path().to_owned())
+            .collect();
+        put_paths.sort();
+        assert_eq!(
+            put_paths,
+            ["/ivp/mod/100/mode/power", "/ivp/mod/300/mode/power"]
+        );
+    }
+
+    #[tokio::test]
+    async fn panels_state_is_on_only_when_every_inverter_reports_on() {
+        let server = MockServer::start().await;
+        mount_inverters(&server).await;
+        for (eid, forced_off) in [("100", false), ("300", true)] {
+            Mock::given(method("GET"))
+                .and(path(format!("/ivp/mod/{eid}/mode/power")))
+                .respond_with(
+                    ResponseTemplate::new(200).set_body_json(json!({"powerForcedOff": forced_off})),
+                )
+                .mount(&server)
+                .await;
+        }
+
+        let controls = controls_for(&server);
+        assert!(!controls.panels_state().await.expect("state reads"));
     }
 }

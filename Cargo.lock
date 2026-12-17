@@ -408,12 +408,14 @@ dependencies = [
  "mockall",
  "pretty_assertions",
  "reqwest",
+ "rstest",
  "rumqttc",
  "serde",
  "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "wiremock",
 ]
 
 [[package]]
