@@ -1,0 +1,7 @@
+---
+source: src/grid_profile.rs
+expression: decoded
+---
+ProfileDefinition {
+    fields: {},
+}

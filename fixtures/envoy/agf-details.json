@@ -1,0 +1,5 @@
+{
+  "name": "agf-details",
+  "status_code": 200,
+  "body": "{\"profile_id\":\"G99-1-6:2020 UK:1.2.10\",\"en\":{\"groups\":{\"grid_specification\":{\"label\":\"Grid Specification\",\"parameters\":{\"reference_voltage\":{\"label\":\"Reference voltage\",\"parameter_type\":\"agf\",\"display_value\":\"230.0\",\"units\":\"V\"},\"nominal_frequency\":{\"label\":\"Nominal frequency\",\"parameter_type\":\"agf\",\"display_value\":\"50.00\",\"units\":\"Hz\"}}},\"voltage_limits\":{\"label\":\"Voltage limits\",\"parameters\":{\"fast_over_voltage_trip_time\":{\"label\":\"Over voltage trip time\",\"parameter_type\":\"tpm\",\"display_value\":\"600\",\"units\":\"ms\",\"table\":\"Over voltage disconnect\",\"row\":\"Limit (fast)\",\"column\":\"Time\"},\"fast_over_voltage_limit\":{\"label\":\"Over voltage limit\",\"parameter_type\":\"tpm\",\"display_value\":\"273.70\",\"units\":\"V\",\"table\":\"Over voltage disconnect\",\"row\":\"Limit (fast)\",\"column\":\"Magnitude\"}}}}}}"
+}

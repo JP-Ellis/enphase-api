@@ -245,6 +245,14 @@ fn futures_are_send() {
     assert_send(envoy.limits().export_limit());
     assert_send(envoy.limits().set_export_limit(&ExportLimit::export(0.0)));
     assert_send(envoy.grid_profile().list());
+    assert_send(
+        envoy
+            .grid_profile()
+            .details(&crate::grid_profile::DetailsQuery::default()),
+    );
+    assert_send(envoy.grid_profile().inverter_phases());
+    assert_send(envoy.grid_profile().inverter_status());
+    assert_send(envoy.grid_profile().profile("p", "1"));
     assert_send(envoy.grid_profile().select("p"));
     assert_send(envoy.grid_profile().upload(Vec::new()));
 }
