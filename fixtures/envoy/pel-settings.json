@@ -1,0 +1,5 @@
+{
+  "name": "pel-settings",
+  "status_code": 200,
+  "body": "{\"PEL\":false}"
+}

@@ -1,7 +1,11 @@
-//! Microinverters: listing and power control.
+//! Microinverters: listing, power control, status and device scans.
+
+use alloc::collections::BTreeMap;
 
 use reqwest::Method;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::envoy::{Body, Envoy, PathSpec, RequestSpec};
 use crate::error::Result;
@@ -44,10 +48,12 @@ impl Inverters {
             .devlist
             .into_iter()
             .map(|entry| entry.id)
-            .filter(|id| id.devtype == "pcu")
-            .map(|id| Inverter {
-                serial: id.serialnum,
-                eid: DeviceEid::from(id.ctrl_eid),
+            .filter(|id| id.devtype.as_deref() == Some("pcu"))
+            .filter_map(|id| {
+                Some(Inverter {
+                    serial: id.serialnum?,
+                    eid: DeviceEid::from(id.ctrl_eid?),
+                })
             })
             .collect())
     }
@@ -139,6 +145,68 @@ impl Inverters {
     pub async fn set_all_power(&self, state: PowerState) -> Result<()> {
         self.set_power(DeviceEid::from(GATEWAY_EID), state).await
     }
+
+    /// Fetch `path` with a `GET` and decode the JSON response.
+    async fn get_raw<T>(&self, path: &str) -> Result<T>
+    where
+        T: DeserializeOwned,
+    {
+        self.envoy
+            .execute_json(RequestSpec::new(Method::GET, PathSpec::Raw(path)))
+            .await
+    }
+
+    /// Read device counters and per-device status (`GET /ivp/peb/devstatus`).
+    ///
+    /// # Returns
+    ///
+    /// Counts of expected, discovered and communicating devices, and a
+    /// status table per device type.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Status`](crate::Error::Status) for a non-success
+    /// status, [`Error::Decode`](crate::Error::Decode) if the body is not the
+    /// expected shape, and a transport or authentication error if the
+    /// request cannot be made.
+    #[inline]
+    pub async fn status(&self) -> Result<DeviceStatus> {
+        self.get_raw("/ivp/peb/devstatus").await
+    }
+
+    /// Read the state of the device discovery scan (`GET /ivp/peb/newscan`).
+    ///
+    /// # Returns
+    ///
+    /// Whether a scan is running and what it has found.
+    ///
+    /// # Errors
+    ///
+    /// As [`Inverters::status`].
+    #[inline]
+    pub async fn scan_status(&self) -> Result<ScanStatus> {
+        self.get_raw::<ScanEnvelope>("/ivp/peb/newscan")
+            .await
+            .map(|envelope| envelope.new_device_scan)
+    }
+
+    /// Read each microinverter's power-line communication level
+    /// (`GET /installer/pcu_comm_check`).
+    ///
+    /// The gateway takes several seconds to answer while it polls the
+    /// inverters.
+    ///
+    /// # Returns
+    ///
+    /// The communication level (0 to 5) keyed by serial number.
+    ///
+    /// # Errors
+    ///
+    /// As [`Inverters::status`].
+    #[inline]
+    pub async fn comm_check(&self) -> Result<BTreeMap<String, u32>> {
+        self.get_raw("/installer/pcu_comm_check").await
+    }
 }
 
 // MARK: Models
@@ -186,11 +254,11 @@ struct DeviceEntry {
 #[derive(Deserialize)]
 struct DeviceId {
     /// Module type, such as `pcu` for an inverter.
-    devtype: String,
+    devtype: Option<String>,
     /// Serial number.
-    serialnum: String,
+    serialnum: Option<String>,
     /// Control identifier.
-    ctrl_eid: u32,
+    ctrl_eid: Option<u32>,
 }
 
 /// Response of `GET /ivp/mod/{eid}/mode/power`.
@@ -208,6 +276,162 @@ struct PowerPayload {
     length: u8,
     /// `1` forces the device off, `0` releases it.
     arr: [u8; 1],
+}
+
+/// Device counters and status tables, from [`Inverters::status`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct DeviceStatus {
+    /// Counters by device type.
+    pub counters: Option<StatusCounters>,
+    /// Microinverter (PCU) status.
+    pub pcu: Option<StatusTable>,
+    /// AC battery (ACB) status.
+    pub acb: Option<StatusTable>,
+    /// IQ Relay (NSRB) status.
+    pub nsrb: Option<StatusTable>,
+}
+
+/// Counters by device type in a [`DeviceStatus`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct StatusCounters {
+    /// Microinverters (PCU).
+    pub pcu: Option<DeviceCounters>,
+    /// AC batteries (ACB).
+    pub acb: Option<DeviceCounters>,
+    /// IQ Relays (NSRB).
+    pub nsrb: Option<DeviceCounters>,
+    /// Programmable logic devices (PLD).
+    pub pld: Option<DeviceCounters>,
+    /// Electrical sub-panels (ESUB).
+    pub esub: Option<DeviceCounters>,
+}
+
+/// Counts for one device type in [`StatusCounters`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct DeviceCounters {
+    /// Devices expected.
+    pub expected: Option<u32>,
+    /// Devices found by a scan.
+    pub discovered: Option<u32>,
+    /// Controllers in total.
+    #[serde(rename = "ctrlsTotal")]
+    pub ctrls_total: Option<u32>,
+    /// Controllers no longer reporting.
+    #[serde(rename = "ctrlsGone")]
+    pub ctrls_gone: Option<u32>,
+    /// Controllers communicating.
+    #[serde(rename = "ctrlsCommunicating")]
+    pub ctrls_communicating: Option<u32>,
+    /// Channels in total.
+    #[serde(rename = "chansTotal")]
+    pub chans_total: Option<u32>,
+    /// Channels heard from recently.
+    #[serde(rename = "chansRecent")]
+    pub chans_recent: Option<u32>,
+    /// Channels producing.
+    #[serde(rename = "chansProducing")]
+    pub chans_producing: Option<u32>,
+}
+
+/// A status table in a [`DeviceStatus`]: column names and one row per device.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct StatusTable {
+    /// Column names, such as `serialNumber` and `acPowerINmW`.
+    #[serde(default)]
+    pub fields: Vec<String>,
+    /// One row per device, in the order of `fields`.
+    #[serde(default)]
+    pub values: Vec<Vec<Value>>,
+}
+
+/// The `{"newDeviceScan": …}` envelope.
+#[derive(Deserialize)]
+struct ScanEnvelope {
+    /// The scan state proper.
+    #[serde(rename = "newDeviceScan")]
+    new_device_scan: ScanStatus,
+}
+
+/// State of the device discovery scan, from [`Inverters::scan_status`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+#[non_exhaustive]
+pub struct ScanStatus {
+    /// Whether a scan is running.
+    pub active: Option<bool>,
+    /// Whether the scan is suspended.
+    pub is_suspended: Option<bool>,
+    /// Undocumented `controlled` flag.
+    pub controlled: Option<bool>,
+    /// Whether the scan has finished.
+    pub scan_is_done: Option<bool>,
+    /// Whether the scan runs at high priority.
+    pub in_exclusive_mode: Option<bool>,
+    /// Scan length in minutes.
+    pub duration_in_minutes: Option<u32>,
+    /// Minutes left in the scan.
+    pub remaining_minutes: Option<u32>,
+    /// Minutes the scan may run at high priority.
+    pub exclusive_minutes: Option<u32>,
+    /// High-priority minutes left.
+    pub rem_minutes_exclusive: Option<u32>,
+    /// Whether scanning is inhibited.
+    pub inhibit_device_scan: Option<bool>,
+    /// Undocumented requested opportunity modulus.
+    pub rqst_opportunity_modulus: Option<u32>,
+    /// Undocumented current opportunity modulus.
+    pub curr_opportunity_modulus: Option<u32>,
+    /// Devices asked to be discovered.
+    pub devices_to_be_discovered: Option<u32>,
+    /// Devices discovered in total.
+    pub tot_devices_discovered: Option<u32>,
+    /// Devices discovered so far in this scan.
+    pub curr_devices_discovered: Option<u32>,
+    /// Average new devices found per minute.
+    pub avg_rate_of_new_devices_discovered_per_min: Option<u32>,
+    /// Average new devices found per poll.
+    pub avg_num_of_new_devices_discovered_per_poll: Option<u32>,
+    /// Microinverter (PCU) results.
+    pub pcu: Option<ScanResult>,
+    /// AC battery (ACB) results.
+    pub acb: Option<ScanResult>,
+    /// IQ Relay (NSRB) results.
+    pub nsrb: Option<ScanResult>,
+    /// Electrical sub-panel (ESUB) results.
+    pub esub: Option<ScanResult>,
+    /// Programmable logic device (PLD) results.
+    pub pld: Option<ScanResult>,
+    /// Minutes until the next cycle.
+    pub mins_until_next_cycle: Option<u32>,
+    /// Undocumented `xdom-disabled-scan` flag.
+    pub xdom_disabled_scan: Option<bool>,
+    /// Polling period in seconds.
+    pub polling_period_secs: Option<u32>,
+    /// Whether polling is off.
+    pub polling_is_off: Option<bool>,
+    /// Whether the scan forgets known devices.
+    pub forget_all_scan: Option<bool>,
+}
+
+/// Results for one device type in a [`ScanStatus`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+#[non_exhaustive]
+pub struct ScanResult {
+    /// Devices expected.
+    pub expected: Option<u32>,
+    /// Devices found.
+    pub discovered: Option<u32>,
+    /// Devices found by this scan.
+    pub this_scan: Option<u32>,
+    /// Devices found per minute.
+    pub per_min: Option<u32>,
+    /// Devices found per poll.
+    pub per_poll: Option<u32>,
 }
 
 // MARK: Tests
@@ -353,5 +577,69 @@ mod tests {
             result.expect_err("401 is an error").status(),
             Some(StatusCode::UNAUTHORIZED)
         );
+    }
+
+    /// Snapshot what `$call` decodes from `$fixture` served at `$path`.
+    macro_rules! snapshot_test {
+        ($name:ident, $path:literal, $fixture:literal, $call:ident) => {
+            #[tokio::test]
+            async fn $name() {
+                let server = MockServer::start().await;
+                mount_get(&server, $path, fixture_response("envoy", $fixture)).await;
+                let decoded = test_envoy(&server)
+                    .inverters()
+                    .$call()
+                    .await
+                    .expect("fixture decodes");
+                insta::assert_debug_snapshot!(decoded);
+            }
+        };
+    }
+
+    snapshot_test!(
+        status_decodes,
+        "/ivp/peb/devstatus",
+        "peb-devstatus",
+        status
+    );
+    snapshot_test!(
+        scan_status_decodes,
+        "/ivp/peb/newscan",
+        "peb-newscan",
+        scan_status
+    );
+    snapshot_test!(
+        comm_check_decodes,
+        "/installer/pcu_comm_check",
+        "pcu-comm-check",
+        comm_check
+    );
+
+    #[tokio::test]
+    async fn inverters_list_skips_incomplete_entries() {
+        let server = MockServer::start().await;
+        let body = serde_json::json!({"devlist": [
+            {"id": {"devtype": "pcu", "serialnum": "121212121201", "ctrl_eid": 553_648_384_u32}},
+            {"id": {"devtype": "pcu", "serialnum": "121212121202"}},
+            {"id": {"devtype": "pcu"}},
+        ]});
+        mount_get(
+            &server,
+            "/ivp/mod",
+            ResponseTemplate::new(200).set_body_json(body),
+        )
+        .await;
+
+        let inverters = test_envoy(&server)
+            .inverters()
+            .list()
+            .await
+            .expect("incomplete entries are skipped");
+
+        let found: Vec<_> = inverters
+            .iter()
+            .map(|inverter| (inverter.serial(), inverter.eid()))
+            .collect();
+        assert_eq!(found, [("121212121201", DeviceEid::from(553_648_384))]);
     }
 }

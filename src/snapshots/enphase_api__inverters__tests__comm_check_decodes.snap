@@ -1,0 +1,8 @@
+---
+source: src/inverters.rs
+expression: decoded
+---
+{
+    "123456789101": 5,
+    "123456789102": 5,
+}

@@ -1,0 +1,7 @@
+---
+source: src/limits.rs
+expression: decoded
+---
+SecondaryControl {
+    fields: {},
+}

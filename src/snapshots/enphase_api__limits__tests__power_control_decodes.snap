@@ -1,0 +1,43 @@
+---
+source: src/limits.rs
+expression: decoded
+---
+PowerControl {
+    pcs_offering: Some(
+        PcsOffering {
+            pv_oversubscription: Some(
+                false,
+            ),
+            encharge_oversubscription: Some(
+                false,
+            ),
+            mpu_avoidance: Some(
+                false,
+            ),
+        },
+    ),
+    main_circuit_breaker: Some(
+        0.0,
+    ),
+    main_panel_busbar: Some(
+        0.0,
+    ),
+    main_panel_der_breaker: Some(
+        0.0,
+    ),
+    pv_breaker: Some(
+        0.0,
+    ),
+    encharge_breaker: Some(
+        0.0,
+    ),
+    consumption_meter_location: Some(
+        "Between_Main_Load_Panel_and_Enpower",
+    ),
+    override_: Some(
+        false,
+    ),
+    max_back_feed: Some(
+        0.0,
+    ),
+}
