@@ -1,0 +1,201 @@
+//! Configuration for an [`Envoy`] handle.
+
+use alloc::sync::Arc;
+use core::time::Duration;
+
+use reqwest::{Client, Url};
+use tokio::sync::Mutex;
+
+use crate::auth::{TokenProvider, TokenStore};
+use crate::envoy::{Auth, Envoy, Inner, Slot};
+use crate::error::{Error, Result};
+
+/// Default time before expiry at which a token is replaced.
+const DEFAULT_REFRESH_MARGIN: Duration = Duration::from_mins(5);
+
+/// Where the gateway is reached.
+#[derive(Debug)]
+enum Target {
+    /// A host name or address, reached over HTTPS.
+    Host(String),
+    /// A complete base URL.
+    Url(Url),
+}
+
+/// Builds an [`Envoy`] handle.
+///
+/// Create one with [`Envoy::builder`]. A host or base URL is required;
+/// everything else is optional.
+///
+/// # Example
+///
+/// ```no_run
+/// use enphase_api::Envoy;
+/// use enphase_api::auth::{Enlighten, FileTokenStore};
+///
+/// # fn run() -> enphase_api::Result<()> {
+/// let envoy = Envoy::builder()
+///     .host("envoy.local")
+///     .token_provider(Enlighten::new("user@example.com", "password", "121212121212"))
+///     .token_store(FileTokenStore::new("envoy-token.jwt"))
+///     .build()?;
+/// # Ok(())
+/// # }
+/// ```
+#[derive(Debug)]
+#[must_use]
+pub struct EnvoyBuilder {
+    /// Where the gateway is reached.
+    target: Option<Target>,
+    /// HTTP client supplied by the caller.
+    client: Option<Client>,
+    /// Source of tokens.
+    provider: Option<Box<dyn TokenProvider>>,
+    /// Persistent token storage.
+    store: Option<Box<dyn TokenStore>>,
+    /// Time before expiry at which a token is replaced.
+    refresh_margin: Duration,
+}
+
+impl Default for EnvoyBuilder {
+    #[inline]
+    fn default() -> Self {
+        Self {
+            target: None,
+            client: None,
+            provider: None,
+            store: None,
+            refresh_margin: DEFAULT_REFRESH_MARGIN,
+        }
+    }
+}
+
+impl EnvoyBuilder {
+    /// Reach the gateway at `https://{host}`.
+    ///
+    /// `host` may carry a port, such as `envoy.local:8443`. Replaces any
+    /// earlier [`base_url`](Self::base_url).
+    #[inline]
+    pub fn host(mut self, host: &str) -> Self {
+        self.target = Some(Target::Host(host.to_owned()));
+        self
+    }
+
+    /// Reach the gateway at `url`, with any scheme.
+    ///
+    /// Replaces any earlier [`host`](Self::host).
+    #[inline]
+    pub fn base_url(mut self, url: Url) -> Self {
+        self.target = Some(Target::Url(url));
+        self
+    }
+
+    /// Send requests with `client`.
+    ///
+    /// The gateway presents a self-signed certificate, so the client must
+    /// accept it, for example with
+    /// [`danger_accept_invalid_certs`](reqwest::ClientBuilder::danger_accept_invalid_certs).
+    /// The session cookie is tracked by [`Envoy`] itself, so the client needs
+    /// no cookie store.
+    #[inline]
+    pub fn http_client(mut self, client: Client) -> Self {
+        self.client = Some(client);
+        self
+    }
+
+    /// Obtain tokens from `provider`.
+    ///
+    /// Without a provider, requests carry no credentials.
+    #[inline]
+    pub fn token_provider(mut self, provider: impl TokenProvider + 'static) -> Self {
+        self.provider = Some(Box::new(provider));
+        self
+    }
+
+    /// Persist tokens in `store` and try it before the provider.
+    ///
+    /// Requires a [`token_provider`](Self::token_provider).
+    #[inline]
+    pub fn token_store(mut self, store: impl TokenStore + 'static) -> Self {
+        self.store = Some(Box::new(store));
+        self
+    }
+
+    /// Replace a token once it expires within `margin`. Defaults to 5 minutes.
+    #[inline]
+    pub const fn refresh_margin(mut self, margin: Duration) -> Self {
+        self.refresh_margin = margin;
+        self
+    }
+
+    /// Build the [`Envoy`] handle.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidInput`] if no host or base URL was given, the
+    /// host does not form a valid URL, or a token store was given without a
+    /// token provider. Returns [`Error::Transport`] if the default HTTP
+    /// client cannot be built.
+    #[inline]
+    pub fn build(self) -> Result<Envoy> {
+        let base_url = match self.target {
+            None => {
+                return Err(Error::InvalidInput(
+                    "a host or base URL is required".to_owned(),
+                ));
+            }
+            Some(Target::Host(host)) => host_url(&host)?,
+            Some(Target::Url(url)) => url,
+        };
+        if base_url.cannot_be_a_base() {
+            return Err(Error::InvalidInput(format!(
+                "{base_url} cannot be used as a base URL"
+            )));
+        }
+        if self.store.is_some() && self.provider.is_none() {
+            return Err(Error::InvalidInput(
+                "a token store requires a token provider".to_owned(),
+            ));
+        }
+        let client = match self.client {
+            Some(client) => client,
+            None => default_client()?,
+        };
+        let auth = self.provider.map(|provider| Auth {
+            provider,
+            store: self.store,
+            margin: self.refresh_margin,
+            slot: Mutex::new(Slot::default()),
+        });
+        Ok(Envoy {
+            inner: Arc::new(Inner {
+                client,
+                base_url,
+                auth,
+            }),
+        })
+    }
+}
+
+/// Parse `https://{host}`, rejecting anything beyond a host and port.
+fn host_url(host: &str) -> Result<Url> {
+    let invalid = || Error::InvalidInput(format!("invalid host: {host:?}"));
+    let url = Url::parse(&format!("https://{host}")).map_err(|_err| invalid())?;
+    let bare = url.path() == "/"
+        && url.query().is_none()
+        && url.fragment().is_none()
+        && url.username().is_empty();
+    if bare { Ok(url) } else { Err(invalid()) }
+}
+
+/// Build the client used when the caller supplies none.
+///
+/// Accepts the gateway's self-signed certificate, times out after 30 s and
+/// keeps no cookie store.
+fn default_client() -> Result<Client> {
+    Ok(Client::builder()
+        .user_agent(concat!("enphase-api/", env!("CARGO_PKG_VERSION")))
+        .timeout(Duration::from_secs(30))
+        .danger_accept_invalid_certs(true)
+        .build()?)
+}

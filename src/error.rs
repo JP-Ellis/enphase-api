@@ -161,10 +161,6 @@ pub type Result<T> = core::result::Result<T, Error>;
 /// # Errors
 ///
 /// Returns [`Error::Decode`] when `body` is not valid JSON for `T`.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "first used by the request layer")
-)]
 pub(crate) fn decode<T>(path: &str, body: &str) -> Result<T>
 where
     T: serde::de::DeserializeOwned,
