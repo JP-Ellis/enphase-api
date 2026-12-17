@@ -83,6 +83,8 @@ impl EnvoyBuilder {
 
     /// Reach the gateway at `url`, with any scheme.
     ///
+    /// The URL must have no userinfo and no path other than `/`.
+    ///
     /// Replaces any earlier [`host`](Self::host).
     #[inline]
     pub fn base_url(mut self, url: Url) -> Self {
@@ -133,9 +135,10 @@ impl EnvoyBuilder {
     /// # Errors
     ///
     /// Returns [`Error::InvalidInput`] if no host or base URL was given, the
-    /// host does not form a valid URL, or a token store was given without a
-    /// token provider. Returns [`Error::Transport`] if the default HTTP
-    /// client cannot be built.
+    /// host does not form a valid URL, the base URL carries credentials or a
+    /// path other than `/`, or a token store was given without a token
+    /// provider. Returns [`Error::Transport`] if the default HTTP client
+    /// cannot be built.
     #[inline]
     pub fn build(self) -> Result<Envoy> {
         let base_url = match self.target {
@@ -147,10 +150,21 @@ impl EnvoyBuilder {
             Some(Target::Host(host)) => host_url(&host)?,
             Some(Target::Url(url)) => url,
         };
+        // Messages omit the URL, which may carry a password as userinfo.
         if base_url.cannot_be_a_base() {
-            return Err(Error::InvalidInput(format!(
-                "{base_url} cannot be used as a base URL"
-            )));
+            return Err(Error::InvalidInput(
+                "base URL cannot be used as a base".to_owned(),
+            ));
+        }
+        if !base_url.username().is_empty() || base_url.password().is_some() {
+            return Err(Error::InvalidInput(
+                "base URL must not carry credentials".to_owned(),
+            ));
+        }
+        // `Url::join` resolves absolute request paths from the root, so a
+        // prefix would be silently dropped.
+        if base_url.path() != "/" {
+            return Err(Error::InvalidInput("base URL must have no path".to_owned()));
         }
         if self.store.is_some() && self.provider.is_none() {
             return Err(Error::InvalidInput(
@@ -186,7 +200,8 @@ fn host_url(host: &str) -> Result<Url> {
     let bare = url.path() == "/"
         && url.query().is_none()
         && url.fragment().is_none()
-        && url.username().is_empty();
+        && url.username().is_empty()
+        && url.password().is_none();
     if bare { Ok(url) } else { Err(invalid()) }
 }
 

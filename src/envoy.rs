@@ -123,7 +123,8 @@ impl Envoy {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::InvalidInput`] if `host` does not form a valid URL.
+    /// Returns [`Error::InvalidInput`] if `host` does not form a valid URL,
+    /// and [`Error::Transport`] if the default HTTP client cannot be built.
     #[inline]
     pub fn new(host: &str) -> Result<Self> {
         Self::builder().host(host).build()

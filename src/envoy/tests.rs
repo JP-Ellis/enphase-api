@@ -6,7 +6,7 @@ use core::time::Duration;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use pretty_assertions::assert_eq;
-use reqwest::{Method, StatusCode};
+use reqwest::{Method, StatusCode, Url};
 use rstest::rstest;
 use serde_json::json;
 use wiremock::matchers::{header, method, path};
@@ -474,6 +474,28 @@ async fn store_used_before_provider() {
 fn builder_requires_host() {
     let result = Envoy::builder().build();
     assert!(matches!(result, Err(Error::InvalidInput(_))), "{result:?}");
+}
+
+fn url(text: &str) -> Url {
+    text.parse().expect("valid URL")
+}
+
+#[rstest]
+#[case::host_with_userinfo(Envoy::builder().host("user:hunter2@envoy.local"))]
+#[case::host_with_password_only(Envoy::builder().host(":hunter2@envoy.local"))]
+#[case::base_url_with_userinfo(Envoy::builder().base_url(url("http://user:hunter2@envoy.local/")))]
+#[case::base_url_with_path(Envoy::builder().base_url(url("http://envoy.local/hunter2/")))]
+#[case::base_url_cannot_be_a_base(Envoy::builder().base_url(url("data:hunter2")))]
+fn builder_rejects_target_without_echoing_it(#[case] builder: EnvoyBuilder) {
+    let result = builder.build();
+
+    let Err(Error::InvalidInput(message)) = result else {
+        panic!("expected Error::InvalidInput, got {result:?}");
+    };
+    assert!(
+        !message.contains("hunter2") && !message.contains("envoy.local"),
+        "{message}"
+    );
 }
 
 #[tokio::test]
