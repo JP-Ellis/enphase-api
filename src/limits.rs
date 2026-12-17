@@ -330,7 +330,8 @@ mod tests {
                     "future_field": 7_i32
                 },
                 "filename": "site_settings",
-                "version": "00.00.01"
+                "version": "00.00.01",
+                "future_envelope_field": "kept"
             })),
         )
         .await;
@@ -351,12 +352,14 @@ mod tests {
                 settings.get("limit_value_W"),
                 settings.get("slew_rate"),
                 settings.get("future_field"),
+                sent.get("future_envelope_field"),
             ),
             (
                 Some(&json!(false)),
                 Some(&json!(3_500.0_f64)),
                 Some(&json!(900.0_f64)),
                 Some(&json!(7_i32)),
+                Some(&json!("kept")),
             )
         );
     }
