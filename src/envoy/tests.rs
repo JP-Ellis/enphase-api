@@ -17,7 +17,7 @@ use super::test_support::{
 };
 use super::*;
 use crate::auth::test_support::jwt;
-use crate::auth::{Token, TokenProvider, TokenStore};
+use crate::auth::{AuthError, Token, TokenProvider, TokenStore};
 use crate::error::{Error, Result};
 use crate::grid_profile::GridProfile;
 use crate::inverters::Inverters;
@@ -98,6 +98,64 @@ async fn requests_to(server: &MockServer, target: &str) -> Vec<wiremock::Request
         .into_iter()
         .filter(|request| request.url.path() == target)
         .collect()
+}
+
+/// Bearer tokens presented to `/auth/check_jwt`, in order.
+async fn checked_tokens(server: &MockServer) -> Vec<String> {
+    requests_to(server, "/auth/check_jwt")
+        .await
+        .iter()
+        .filter_map(|request| {
+            request
+                .headers
+                .get("authorization")?
+                .to_str()
+                .ok()
+                .map(str::to_owned)
+        })
+        .collect()
+}
+
+/// Accept `token` at `/auth/check_jwt` once, then refuse it, as after a
+/// revocation.
+async fn revoke_after_first_check(server: &MockServer, token: &Token) {
+    Mock::given(method("GET"))
+        .and(path("/auth/check_jwt"))
+        .and(header("authorization", bearer(token).as_str()))
+        .respond_with(fixture_response("envoy", "authenticate-valid"))
+        .up_to_n_times(1)
+        .with_priority(1)
+        .mount(server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/auth/check_jwt"))
+        .and(header("authorization", bearer(token).as_str()))
+        .respond_with(fixture_response("envoy", "authenticate-invalid"))
+        .with_priority(2)
+        .mount(server)
+        .await;
+}
+
+/// Hands out one token, then fails every later fetch, as when the cloud is
+/// unreachable.
+#[derive(Debug, Clone)]
+struct OnceProvider {
+    token: Token,
+    fetches: Arc<AtomicUsize>,
+}
+
+impl TokenProvider for OnceProvider {
+    fn fetch(&self) -> Pin<Box<dyn Future<Output = Result<Token>> + Send + '_>> {
+        let result = if self.fetches.fetch_add(1, Ordering::SeqCst) == 0 {
+            Ok(self.token.clone())
+        } else {
+            Err(AuthError::TokenRequestRejected {
+                status: StatusCode::SERVICE_UNAVAILABLE,
+            }
+            .into())
+        };
+        Box::pin(async move { result })
+    }
 }
 
 #[test]
@@ -226,6 +284,7 @@ async fn retry_once_on_401() {
     let server = MockServer::start().await;
     let (stale, fresh) = (token(LONG, "stale"), token(LONG, "fresh"));
     mount_401_then_ok(&server, &stale, &fresh, Duration::ZERO).await;
+    revoke_after_first_check(&server, &stale).await;
     let provider = CountingProvider::new(&[stale, fresh]);
     let envoy = test_envoy_with(&server, provider.clone()).await;
 
@@ -249,7 +308,7 @@ async fn second_401_is_returned() {
     );
     assert_eq!(
         (provider.fetches(), requests_to(&server, "/x").await.len()),
-        (2, 2)
+        (1, 2)
     );
 }
 
@@ -260,6 +319,7 @@ async fn concurrent_401_refreshes_once() {
     // The delay keeps both requests in flight with the stale token
     // before either sees its 401.
     mount_401_then_ok(&server, &stale, &fresh, Duration::from_millis(200)).await;
+    revoke_after_first_check(&server, &stale).await;
     let provider = CountingProvider::new(&[stale, fresh]);
     let envoy = test_envoy_with(&server, provider.clone()).await;
 
@@ -277,6 +337,119 @@ async fn concurrent_401_refreshes_once() {
     assert_eq!(
         (provider.fetches(), requests_to(&server, "/x").await.len()),
         (2, 4)
+    );
+}
+
+#[tokio::test]
+async fn session_expiry_reuses_held_token() {
+    let server = MockServer::start().await;
+    let held = token(LONG, "held");
+    Mock::given(method("GET"))
+        .and(path("/auth/check_jwt"))
+        .respond_with(
+            fixture_response("envoy", "authenticate-valid")
+                .insert_header("set-cookie", "sessionId=old; path=/"),
+        )
+        .up_to_n_times(1)
+        .with_priority(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/auth/check_jwt"))
+        .respond_with(
+            fixture_response("envoy", "authenticate-valid")
+                .insert_header("set-cookie", "sessionId=new; path=/"),
+        )
+        .mount(&server)
+        .await;
+    for (session, status) in [("old", 401), ("new", 200)] {
+        Mock::given(method("GET"))
+            .and(path("/x"))
+            .and(header("cookie", format!("sessionId={session}").as_str()))
+            .respond_with(ResponseTemplate::new(status).set_body_string("ok"))
+            .mount(&server)
+            .await;
+    }
+    let provider = CountingProvider::new(core::slice::from_ref(&held));
+    let envoy = test_builder(&server)
+        .token_provider(provider.clone())
+        .build()
+        .expect("Envoy builds");
+
+    let body = envoy.get_text("/x").await.expect("retry succeeds");
+
+    assert_eq!(
+        (
+            body.as_str(),
+            provider.fetches(),
+            checked_tokens(&server).await
+        ),
+        ("ok", 1, vec![bearer(&held), bearer(&held)])
+    );
+}
+
+#[tokio::test]
+async fn refused_stored_token_falls_through_to_provider() {
+    let server = MockServer::start().await;
+    let (stored, fresh) = (token(LONG, "stored"), token(LONG, "fresh"));
+    mount_check_jwt(&server).await;
+    revoke_after_first_check(&server, &stored).await;
+    mount_401_then_ok(&server, &stored, &fresh, Duration::ZERO).await;
+    let provider = CountingProvider::new(core::slice::from_ref(&fresh));
+    let envoy = test_builder(&server)
+        .token_provider(provider.clone())
+        .token_store(FixedStore(stored.clone()))
+        .build()
+        .expect("Envoy builds");
+
+    let body = envoy.get_text("/x").await.expect("retry succeeds");
+
+    assert_eq!(
+        (
+            body.as_str(),
+            provider.fetches(),
+            checked_tokens(&server).await
+        ),
+        (
+            "ok",
+            1,
+            vec![bearer(&stored), bearer(&stored), bearer(&fresh)]
+        )
+    );
+}
+
+#[tokio::test]
+async fn failed_refresh_keeps_old_credentials() {
+    let server = MockServer::start().await;
+    mount_get(&server, "/x", ResponseTemplate::new(200)).await;
+    let short = token(Duration::from_secs(60), "short");
+    let provider = OnceProvider {
+        token: short.clone(),
+        fetches: Arc::new(AtomicUsize::new(0)),
+    };
+    let envoy = test_envoy_with(&server, provider.clone()).await;
+
+    envoy.get_text("/x").await.expect("first request succeeds");
+    envoy
+        .get_text("/x")
+        .await
+        .expect("second request keeps the held token");
+
+    let sent: Vec<_> = requests_to(&server, "/x")
+        .await
+        .iter()
+        .filter_map(|request| {
+            request
+                .headers
+                .get("authorization")?
+                .to_str()
+                .ok()
+                .map(str::to_owned)
+        })
+        .collect();
+    assert_eq!(
+        (provider.fetches.load(Ordering::SeqCst), sent),
+        (2, vec![bearer(&short), bearer(&short)])
     );
 }
 
@@ -374,20 +547,8 @@ async fn check_token_validates_without_storing() {
         rejected.expect_err("invalid token refused").status(),
         Some(StatusCode::UNAUTHORIZED)
     );
-    let checked: Vec<_> = requests_to(&server, "/auth/check_jwt")
-        .await
-        .iter()
-        .filter_map(|request| {
-            request
-                .headers
-                .get("authorization")?
-                .to_str()
-                .ok()
-                .map(str::to_owned)
-        })
-        .collect();
     assert_eq!(
-        checked,
+        checked_tokens(&server).await,
         [
             bearer(&valid),
             bearer(&invalid),

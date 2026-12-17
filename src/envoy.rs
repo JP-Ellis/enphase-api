@@ -41,8 +41,10 @@ const SESSION_COOKIE: &str = "sessionId";
 /// moved into [`tokio::spawn`].
 ///
 /// With a [`TokenProvider`], every request carries a token and a session
-/// cookie. A token is replaced before it expires and, after a 401, replaced
-/// and the request retried once.
+/// cookie. A token is replaced before it expires; while the provider cannot
+/// supply one, the current token is kept until it expires. After a 401 the
+/// current token opens a new session, or is replaced if the gateway refuses
+/// it, and the request is retried once.
 ///
 /// # Example
 ///
@@ -409,31 +411,66 @@ impl Inner {
         Ok((url.path().to_owned(), response.text().await?))
     }
 
-    /// Copy out the current credentials, replacing the token first if needed.
+    /// Copy out the current credentials, renewing them first if needed.
     ///
     /// `stale` is the generation of credentials the gateway refused. If no
-    /// other request has replaced them since, a new token is fetched.
+    /// other request has renewed them since, the held token opens a new
+    /// session, and only a token the gateway refuses is replaced. A token
+    /// that expires within the margin is replaced, but kept while unexpired
+    /// if no replacement can be had.
     async fn credentials(&self, stale: Option<u64>) -> Result<Option<Credentials>> {
         let Some(auth) = &self.auth else {
             return Ok(None);
         };
         let mut slot = auth.slot.lock().await;
-        let forced = stale == Some(slot.generation);
-        let expiring = slot
-            .token
-            .as_ref()
-            .is_none_or(|token| token.expires_within(auth.margin));
-        if forced || expiring {
-            let (token, session) = self.new_session(auth, forced).await?;
+        if stale == Some(slot.generation) {
+            let (token, session) = self.renew_session(auth, slot.token.clone()).await?;
             slot.token = Some(token);
             slot.session = session;
             slot.generation = slot.generation.wrapping_add(1);
+        }
+        if slot
+            .token
+            .as_ref()
+            .is_none_or(|token| token.expires_within(auth.margin))
+        {
+            match self.new_session(auth, false).await {
+                Ok((token, session)) => {
+                    slot.token = Some(token);
+                    slot.session = session;
+                    slot.generation = slot.generation.wrapping_add(1);
+                }
+                Err(err) if slot.token.as_ref().is_some_and(|held| !held.is_expired()) => {
+                    warn!(error = %err, "could not replace expiring token, keeping the current one");
+                }
+                Err(err) => return Err(err),
+            }
         }
         Ok(slot.token.clone().map(|token| Credentials {
             token,
             session: slot.session.clone(),
             generation: slot.generation,
         }))
+    }
+
+    /// Open a new session after the gateway refused the current one.
+    ///
+    /// A 401 usually means the session lapsed, so an unexpired `held` token
+    /// is presented again first. Only if the gateway refuses it is a new
+    /// token fetched.
+    async fn renew_session(
+        &self,
+        auth: &Auth,
+        held: Option<Token>,
+    ) -> Result<(Token, Option<String>)> {
+        if let Some(token) = held.filter(|token| !token.is_expired()) {
+            match self.check_jwt(&token).await {
+                Ok(session) => return Ok((token, session)),
+                Err(err) if err.is_auth() => debug!("held token refused, fetching a new one"),
+                Err(err) => return Err(err),
+            }
+        }
+        self.new_session(auth, true).await
     }
 
     /// Obtain a token and open a session with it.
