@@ -729,8 +729,9 @@ async fn device_worker(
 ///
 /// Connects to MQTT and runs two cooperating tasks: a spawned driver that keeps
 /// the event loop polled, and a worker in the current task that owns the device
-/// controls and cache. The driver is aborted once the worker returns. On SIGINT/SIGTERM the worker returns and the broker's Last Will marks
-/// the bridge offline; a crash is covered by the same Last Will.
+/// controls and cache. The worker returns on SIGINT/SIGTERM, and the driver is
+/// then aborted. The broker's Last Will marks the bridge offline, after a
+/// shutdown or a crash alike.
 ///
 /// # Arguments
 ///
@@ -769,7 +770,8 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
     ));
     let result = device_worker(client, controls, topics, rx, config).await;
     // Wait for the abort so the event loop, and its socket, is dropped before
-    // returning. A driver panic already surfaced as the worker's channel error.
+    // returning. The JoinError is either the abort's cancellation or a driver
+    // panic, which already surfaced through the worker's channel error.
     driver.abort();
     drop(driver.await);
     result

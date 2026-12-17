@@ -30,14 +30,14 @@ macro_rules! eid_impls {
 
         impl From<u32> for $name {
             #[inline]
-    fn from(value: u32) -> Self {
+            fn from(value: u32) -> Self {
                 Self(value)
             }
         }
 
         impl fmt::Display for $name {
             #[inline]
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 self.0.fmt(f)
             }
         }
