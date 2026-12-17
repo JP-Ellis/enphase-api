@@ -1,0 +1,110 @@
+---
+source: src/grid_profile.rs
+expression: decoded
+---
+ProfileDetails {
+    profile_id: Some(
+        "G99-1-6:2020 UK:1.2.10",
+    ),
+    error: None,
+    languages: {
+        "en": DetailsLanguage {
+            groups: {
+                "grid_specification": ParameterGroup {
+                    label: Some(
+                        "Grid Specification",
+                    ),
+                    parameters: {
+                        "nominal_frequency": Parameter {
+                            label: Some(
+                                "Nominal frequency",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "50.00",
+                            ),
+                            units: Some(
+                                "Hz",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "reference_voltage": Parameter {
+                            label: Some(
+                                "Reference voltage",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "230.0",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                    },
+                },
+                "voltage_limits": ParameterGroup {
+                    label: Some(
+                        "Voltage limits",
+                    ),
+                    parameters: {
+                        "fast_over_voltage_limit": Parameter {
+                            label: Some(
+                                "Over voltage limit",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "273.70",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: Some(
+                                "Over voltage disconnect",
+                            ),
+                            row: Some(
+                                "Limit (fast)",
+                            ),
+                            column: Some(
+                                "Magnitude",
+                            ),
+                        },
+                        "fast_over_voltage_trip_time": Parameter {
+                            label: Some(
+                                "Over voltage trip time",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "600",
+                            ),
+                            units: Some(
+                                "ms",
+                            ),
+                            table: Some(
+                                "Over voltage disconnect",
+                            ),
+                            row: Some(
+                                "Limit (fast)",
+                            ),
+                            column: Some(
+                                "Time",
+                            ),
+                        },
+                    },
+                },
+            },
+        },
+    },
+}

@@ -1,0 +1,64 @@
+---
+source: src/grid_profile.rs
+expression: decoded
+---
+[
+    InverterStatus {
+        serial_num: Some(
+            "123456789109",
+        ),
+        device_type: Some(
+            "PCU",
+        ),
+        device_record_type: Some(
+            "AGF",
+        ),
+        admin_state: Some(
+            1,
+        ),
+        ph_ind: Some(
+            "ph-a",
+        ),
+        gcpa_ph_ind: Some(
+            "ph-a",
+        ),
+        man_ph_ind: Some(
+            "ph-unk",
+        ),
+        status: Some(
+            2,
+        ),
+        message: Some(
+            "cookie:0,VVAR:0,FRT:0,VRT:0,FPF:0,PRL:0,PLP:0,VW:0,INV2:0,WP:0,TV:0,FW:0,SS:0,ISLND:0,NotUsed_1:0,IAC:0,VECT:0,ROCOF:0,ACAVE:0,VW52:0,FW22:0,WVAR:0",
+        ),
+    },
+    InverterStatus {
+        serial_num: Some(
+            "123456789103",
+        ),
+        device_type: Some(
+            "PCU",
+        ),
+        device_record_type: Some(
+            "AGF",
+        ),
+        admin_state: Some(
+            1,
+        ),
+        ph_ind: Some(
+            "ph-a",
+        ),
+        gcpa_ph_ind: Some(
+            "ph-a",
+        ),
+        man_ph_ind: Some(
+            "ph-unk",
+        ),
+        status: Some(
+            2,
+        ),
+        message: Some(
+            "cookie:0,VVAR:0,FRT:0,VRT:0,FPF:0,PRL:0,PLP:0,VW:0,INV2:0,WP:0,TV:0,FW:0,SS:0,ISLND:0,NotUsed_1:0,IAC:0,VECT:0,ROCOF:0,ACAVE:0,VW52:0,FW22:0,WVAR:0",
+        ),
+    },
+]

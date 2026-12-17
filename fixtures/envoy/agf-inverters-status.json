@@ -1,0 +1,5 @@
+{
+  "name": "agf-inverters-status",
+  "status_code": 200,
+  "body": "[{\"serial_num\":\"123456789109\",\"device_type\":\"PCU\",\"device_record_type\":\"AGF\",\"admin_state\":1,\"ph_ind\":\"ph-a\",\"gcpa_ph_ind\":\"ph-a\",\"man_ph_ind\":\"ph-unk\",\"status\":2,\"message\":\"cookie:0,VVAR:0,FRT:0,VRT:0,FPF:0,PRL:0,PLP:0,VW:0,INV2:0,WP:0,TV:0,FW:0,SS:0,ISLND:0,NotUsed_1:0,IAC:0,VECT:0,ROCOF:0,ACAVE:0,VW52:0,FW22:0,WVAR:0\"},{\"serial_num\":\"123456789103\",\"device_type\":\"PCU\",\"device_record_type\":\"AGF\",\"admin_state\":1,\"ph_ind\":\"ph-a\",\"gcpa_ph_ind\":\"ph-a\",\"man_ph_ind\":\"ph-unk\",\"status\":2,\"message\":\"cookie:0,VVAR:0,FRT:0,VRT:0,FPF:0,PRL:0,PLP:0,VW:0,INV2:0,WP:0,TV:0,FW:0,SS:0,ISLND:0,NotUsed_1:0,IAC:0,VECT:0,ROCOF:0,ACAVE:0,VW52:0,FW22:0,WVAR:0\"}]"
+}
