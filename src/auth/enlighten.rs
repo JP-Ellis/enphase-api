@@ -118,9 +118,8 @@ impl Enlighten {
         if !status.is_success() {
             return Err(AuthError::LoginRejected { status }.into());
         }
-        let session_id = response
-            .json::<LoginResponse>()
-            .await
+        let body = response.bytes().await?;
+        let session_id = serde_json::from_slice::<LoginResponse>(&body)
             .ok()
             .and_then(|login| login.session_id)
             .filter(|id| !id.is_empty())
@@ -182,9 +181,13 @@ mod tests {
     use wiremock::matchers::{body_json, body_string_contains, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
+    use std::io::{Read as _, Write as _};
+    use std::net::{TcpListener, TcpStream};
+
     use super::*;
     use crate::auth::test_support::fixture;
     use crate::auth::{AuthError, TokenRole};
+    use crate::envoy::test_support::fixture_response;
     use crate::error::Error;
 
     fn provider(server: &MockServer) -> Enlighten {
@@ -235,31 +238,24 @@ mod tests {
     #[rstest]
     #[case::login_401("login-failure", None, AuthError::LoginRejected { status: StatusCode::UNAUTHORIZED })]
     #[case::no_session_id("login-no-session", None, AuthError::MissingSessionId)]
-    #[case::tokens_500("login-success", Some((500, "boom")), AuthError::TokenRequestRejected { status: StatusCode::INTERNAL_SERVER_ERROR })]
-    #[case::tokens_html("login-success", Some((200, "<html>Error</html>")), AuthError::MalformedTokenResponse)]
+    #[case::tokens_500("login-success", Some(ResponseTemplate::new(500).set_body_string("boom")), AuthError::TokenRequestRejected { status: StatusCode::INTERNAL_SERVER_ERROR })]
+    #[case::tokens_html(
+        "login-success",
+        Some(fixture_response("entrez", "tokens-error-page")),
+        AuthError::MalformedTokenResponse
+    )]
     #[tokio::test]
     async fn enlighten_fetch_rejects(
         #[case] login: &str,
-        #[case] tokens: Option<(u16, &str)>,
+        #[case] tokens: Option<ResponseTemplate>,
         #[case] expected: AuthError,
     ) {
         let server = MockServer::start().await;
-        if login == "login-no-session" {
-            Mock::given(method("POST"))
-                .and(path("/login/login.json"))
-                .respond_with(
-                    ResponseTemplate::new(200)
-                        .set_body_string(r#"{"message":"success","session_id":""}"#),
-                )
-                .mount(&server)
-                .await;
-        } else {
-            mount_login(&server, login).await;
-        }
-        if let Some((status, body)) = tokens {
+        mount_login(&server, login).await;
+        if let Some(response) = tokens {
             Mock::given(method("POST"))
                 .and(path("/tokens"))
-                .respond_with(ResponseTemplate::new(status).set_body_string(body))
+                .respond_with(response)
                 .mount(&server)
                 .await;
         }
@@ -270,6 +266,54 @@ mod tests {
             matches!(error, Error::Auth(ref e) if *e == expected),
             "got {error:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn login_body_cut_short_is_transport_error() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("listener binds");
+        let address = listener.local_addr().expect("listener has an address");
+        let server = std::thread::spawn(move || {
+            let (mut stream, _peer) = listener.accept().expect("client connects");
+            read_request(&mut stream);
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\n{\"session_id\"")
+                .expect("response is written");
+        });
+        let url = reqwest::Url::parse(&format!("http://{address}")).expect("url");
+
+        let error = Enlighten::new("u", "p", "1")
+            .with_urls(url.clone(), url)
+            .fetch()
+            .await
+            .expect_err("fetch fails");
+
+        server.join().expect("server thread finishes");
+        assert!(matches!(error, Error::Transport(_)), "got {error:?}");
+    }
+
+    /// Read one HTTP request, headers and `content-length` body, from `stream`.
+    fn read_request(stream: &mut TcpStream) {
+        let mut request = Vec::new();
+        let mut buffer = [0_u8; 1024];
+        loop {
+            let read = stream.read(&mut buffer).expect("request is readable");
+            request.extend_from_slice(buffer.get(..read).expect("read fits the buffer"));
+            let text = String::from_utf8_lossy(&request);
+            if let Some((head, body)) = text.split_once("\r\n\r\n") {
+                let length = head
+                    .lines()
+                    .find_map(|line| {
+                        let (name, value) = line.split_once(':')?;
+                        name.eq_ignore_ascii_case("content-length")
+                            .then(|| value.trim().parse::<usize>().ok())?
+                    })
+                    .unwrap_or(0);
+                if body.len() >= length {
+                    return;
+                }
+            }
+            assert!(read > 0, "client closed before sending a full request");
+        }
     }
 
     #[tokio::test]
