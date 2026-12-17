@@ -20,6 +20,10 @@ pub use builder::EnvoyBuilder;
 
 use crate::auth::{Token, TokenProvider, TokenStore};
 use crate::error::{Error, Result, decode};
+use crate::grid_profile::GridProfile;
+use crate::inverters::Inverters;
+use crate::limits::Limits;
+use crate::system::System;
 
 /// Path of the endpoint that turns a JWT into a session.
 const CHECK_JWT_PATH: &str = "/auth/check_jwt";
@@ -127,6 +131,30 @@ impl Envoy {
     #[inline]
     pub fn builder() -> EnvoyBuilder {
         EnvoyBuilder::default()
+    }
+
+    /// Access gateway-wide endpoints.
+    #[inline]
+    pub fn system(&self) -> System {
+        System::new(self.clone())
+    }
+
+    /// Access inverter endpoints.
+    #[inline]
+    pub fn inverters(&self) -> Inverters {
+        Inverters::new(self.clone())
+    }
+
+    /// Access limit endpoints.
+    #[inline]
+    pub fn limits(&self) -> Limits {
+        Limits::new(self.clone())
+    }
+
+    /// Access grid profile endpoints.
+    #[inline]
+    pub fn grid_profile(&self) -> GridProfile {
+        GridProfile::new(self.clone())
     }
 
     /// `GET path` and decode the JSON response.
@@ -277,10 +305,6 @@ pub(crate) enum PathSpec<'a> {
     /// A path used exactly as given.
     Raw(&'a str),
     /// A static prefix followed by segments, each percent-encoded.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "first used by endpoint accessors")
-    )]
     Segments(&'static str, &'a [&'a str]),
 }
 
@@ -319,11 +343,10 @@ pub(crate) enum Body {
     None,
     /// JSON sent as `application/json`.
     Json(Vec<u8>),
-    /// JSON sent as `application/x-www-form-urlencoded`, as some endpoints expect.
-    #[expect(dead_code, reason = "first used by grid_profile")]
+    /// JSON sent as `application/x-www-form-urlencoded; charset=UTF-8`, as some
+    /// endpoints expect.
     FormJson(Vec<u8>),
     /// A multipart upload with the bytes in field `file` under the given file name.
-    #[expect(dead_code, reason = "first used by grid_profile")]
     Multipart(Vec<u8>, &'static str),
 }
 
@@ -339,6 +362,20 @@ impl Body {
     {
         serde_json::to_vec(value)
             .map(Self::Json)
+            .map_err(|e| Error::InvalidInput(format!("could not serialize request body: {e}")))
+    }
+
+    /// Serialize `value` as a [`Body::FormJson`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidInput`] if `value` cannot be serialized.
+    pub(crate) fn form_json<B>(value: &B) -> Result<Self>
+    where
+        B: Serialize + ?Sized,
+    {
+        serde_json::to_vec(value)
+            .map(Self::FormJson)
             .map_err(|e| Error::InvalidInput(format!("could not serialize request body: {e}")))
     }
 }
@@ -471,7 +508,10 @@ impl Inner {
                 .header(CONTENT_TYPE, "application/json")
                 .body(bytes.clone()),
             Body::FormJson(bytes) => request
-                .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .header(
+                    CONTENT_TYPE,
+                    "application/x-www-form-urlencoded; charset=UTF-8",
+                )
                 .body(bytes.clone()),
             Body::Multipart(bytes, file_name) => request.multipart(
                 Form::new().part("file", Part::bytes(bytes.clone()).file_name(*file_name)),

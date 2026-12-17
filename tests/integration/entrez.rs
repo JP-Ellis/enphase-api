@@ -1,32 +1,42 @@
-//! Integration tests for the Entrez client.
+//! Integration tests for token acquisition.
 //!
 //! These tests require valid Enphase credentials and network access to the
-//! Enphase Entrez service. They are skipped if the required environment
-//! variables are not set.
+//! Enphase cloud. They are ignored unless run with `--ignored`.
 
-use enphase_api::Entrez;
+use enphase_api::auth::{Enlighten, EntrezForm, TokenProvider as _};
 
-/// Check if credentials are available for testing.
-fn has_credentials() -> Result<(), Box<dyn core::error::Error>> {
-    std::env::var("ENTREZ_USERNAME")?;
-    std::env::var("ENTREZ_PASSWORD")?;
+/// Read a required environment variable.
+fn var(name: &str) -> Result<String, Box<dyn core::error::Error>> {
+    Ok(std::env::var(name)?)
+}
+
+#[tokio::test]
+#[ignore = "Requires Enphase credentials"]
+async fn enlighten_fetches_token() -> Result<(), Box<dyn core::error::Error>> {
+    let provider = Enlighten::new(
+        var("ENTREZ_USERNAME")?,
+        var("ENTREZ_PASSWORD")?,
+        var("ENVOY_SERIAL_NUMBER")?,
+    );
+
+    let token = provider.fetch().await?;
+
+    println!("Fetched a token expiring at {:?}", token.expires_at());
     Ok(())
 }
 
 #[tokio::test]
 #[ignore = "Requires Enphase credentials"]
-async fn login_and_generate_token() -> Result<(), Box<dyn core::error::Error>> {
-    has_credentials()?;
+async fn entrez_form_fetches_token() -> Result<(), Box<dyn core::error::Error>> {
+    let provider = EntrezForm::new(
+        var("ENTREZ_USERNAME")?,
+        var("ENTREZ_PASSWORD")?,
+        var("ENVOY_NAME")?,
+        var("ENVOY_SERIAL_NUMBER")?,
+    );
 
-    let site_name = std::env::var("ENVOY_NAME")?;
-    let serial_number = std::env::var("ENVOY_SERIAL_NUMBER")?;
-    let client = Entrez::default();
+    let token = provider.fetch().await?;
 
-    client.login_with_env().await?;
-    let token = client
-        .generate_token(&site_name, &serial_number, true)
-        .await?;
-    println!("Generated token: {token}");
-
+    println!("Fetched a token expiring at {:?}", token.expires_at());
     Ok(())
 }

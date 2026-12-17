@@ -5,13 +5,13 @@
 extern crate alloc;
 
 pub mod auth;
-#[cfg(any())]
-mod client;
 mod envoy;
 mod error;
-#[cfg(any())]
-pub mod models;
+pub mod grid_profile;
+pub mod inverters;
+pub mod limits;
 mod open_enum;
+pub mod system;
 pub mod types;
 
 pub use auth::Token;

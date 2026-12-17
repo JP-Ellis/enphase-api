@@ -1,253 +1,112 @@
 //! Integration tests for the Envoy client.
 //!
-//! These tests require valid Enphase credentials and network access to both the
-//! Enphase Entrez service and an Envoy device. They are skipped if the required
-//! environment variables are not set.
+//! These tests require valid Enphase credentials and network access to both
+//! the Enphase cloud and an Envoy device. They are ignored unless run with
+//! `--ignored`.
 
-use enphase_api::{Credentials, Entrez, Envoy, models::PowerState};
+use enphase_api::Envoy;
+use enphase_api::auth::Enlighten;
+use enphase_api::limits::ExportLimit;
+use enphase_api::types::PowerState;
 
-/// Check if credentials are available for testing.
-fn has_credentials() -> Result<(), Box<dyn core::error::Error>> {
-    std::env::var("ENTREZ_USERNAME")?;
-    std::env::var("ENTREZ_PASSWORD")?;
-    std::env::var("ENVOY_HOST")?;
-    std::env::var("ENVOY_NAME")?;
-    std::env::var("ENVOY_SERIAL_NUMBER")?;
-    Ok(())
+/// Read a required environment variable.
+fn var(name: &str) -> Result<String, Box<dyn core::error::Error>> {
+    Ok(std::env::var(name)?)
+}
+
+/// Build an authenticated handle from the environment.
+fn envoy() -> Result<Envoy, Box<dyn core::error::Error>> {
+    let provider = Enlighten::new(
+        var("ENTREZ_USERNAME")?,
+        var("ENTREZ_PASSWORD")?,
+        var("ENVOY_SERIAL_NUMBER")?,
+    );
+    Ok(Envoy::builder()
+        .host(&var("ENVOY_HOST")?)
+        .token_provider(provider)
+        .build()?)
 }
 
 #[tokio::test]
 #[ignore = "Requires local Envoy device and Enphase credentials"]
-async fn authenticate_and_set_power_state() -> Result<(), Box<dyn core::error::Error>> {
-    has_credentials()?;
+async fn list_inverters_and_read_power() -> Result<(), Box<dyn core::error::Error>> {
+    let envoy = envoy()?;
 
-    // Get credentials from environment
-    let envoy_host = std::env::var("ENVOY_HOST")?;
-    let envoy_name = std::env::var("ENVOY_NAME")?;
-    let envoy_serial = std::env::var("ENVOY_SERIAL_NUMBER")?;
-
-    // Step 1: Create Entrez client and generate JWT token
-    let entrez = Entrez::default();
-    entrez.login_with_env().await?;
-    let token = entrez
-        .generate_token(&envoy_name, &envoy_serial, true)
-        .await?;
-    println!("Generated JWT token for authentication");
-
-    // Step 2: Create Envoy client and authenticate with the token
-    let envoy = Envoy::new(&envoy_host);
-    envoy.authenticate(&token).await?;
-    println!("Successfully authenticated with Envoy device");
-
-    // Step 3: Set power production to On
-    envoy.set_power_state("603980032", PowerState::On).await?;
-    println!("Successfully set power state to On");
-
-    Ok(())
-}
-
-#[tokio::test]
-#[ignore = "Requires local Envoy device and Enphase credentials"]
-async fn authenticate_and_get_power_state() -> Result<(), Box<dyn core::error::Error>> {
-    has_credentials()?;
-
-    // Get credentials from environment
-    let envoy_host = std::env::var("ENVOY_HOST")?;
-    let envoy_name = std::env::var("ENVOY_NAME")?;
-    let envoy_serial = std::env::var("ENVOY_SERIAL_NUMBER")?;
-
-    // Step 1: Create Entrez client and generate JWT token
-    let entrez = Entrez::default();
-    entrez.login_with_env().await?;
-    let token = entrez
-        .generate_token(&envoy_name, &envoy_serial, true)
-        .await?;
-    println!("Generated JWT token for authentication");
-
-    // Step 2: Create Envoy client and authenticate with the token
-    let envoy = Envoy::new(&envoy_host);
-    envoy.authenticate(&token).await?;
-    println!("Successfully authenticated with Envoy device");
-
-    // Step 3: Get current power state
-    let is_on = envoy.get_power_state("603980032").await?;
-    println!("Power is {}", if is_on { "on" } else { "off" });
-
-    // Verify the response is a valid boolean
-    println!("Successfully retrieved power state");
+    let inverters = envoy.inverters().list().await?;
+    println!("Found {} inverters", inverters.len());
+    for inverter in &inverters {
+        let state = envoy.inverters().power(inverter.eid()).await?;
+        println!("{} is {state:?}", inverter.serial());
+    }
 
     Ok(())
 }
 
 #[tokio::test]
 #[ignore = "Requires local Envoy device and Enphase credentials"]
-async fn authenticate_and_set_export_limit() -> Result<(), Box<dyn core::error::Error>> {
-    has_credentials()?;
+async fn set_all_power_on() -> Result<(), Box<dyn core::error::Error>> {
+    let envoy = envoy()?;
 
-    let envoy_host = std::env::var("ENVOY_HOST")?;
-    let envoy_name = std::env::var("ENVOY_NAME")?;
-    let envoy_serial = std::env::var("ENVOY_SERIAL_NUMBER")?;
-
-    // Step 1: Create Entrez client and generate JWT token
-    let entrez = Entrez::default();
-    entrez.login_with_env().await?;
-    let token = entrez
-        .generate_token(&envoy_name, &envoy_serial, true)
-        .await?;
-    println!("Generated JWT token for authentication");
-
-    // Step 2: Create Envoy client and authenticate with the token
-    let envoy = Envoy::new(&envoy_host);
-    envoy.authenticate(&token).await?;
-    println!("Successfully authenticated with Envoy device");
-
-    // Step 3: Set zero-export and read it back.
-    //
-    // TODO(phase-2): verify against the device — the real success status code
-    // of POST /ivp/ss/dpel and the exact GET body shape are unverified; the
-    // fixtures encode the documented shape, not a captured response.
-    envoy.set_export_limit(0.0).await?;
-    println!("Successfully set export limit to 0 W (zero export)");
-
-    let settings = envoy.get_dpel().await?;
-    println!("Read back DPEL settings: {settings:?}");
+    envoy.inverters().set_all_power(PowerState::On).await?;
+    println!("All power is {:?}", envoy.inverters().all_power().await?);
 
     Ok(())
 }
 
 #[tokio::test]
 #[ignore = "Requires local Envoy device and Enphase credentials"]
-async fn authenticate_and_get_grid_profiles() -> Result<(), Box<dyn core::error::Error>> {
-    has_credentials()?;
+async fn set_zero_export_and_read_back() -> Result<(), Box<dyn core::error::Error>> {
+    let envoy = envoy()?;
 
-    let envoy_host = std::env::var("ENVOY_HOST")?;
-    let envoy_name = std::env::var("ENVOY_NAME")?;
-    let envoy_serial = std::env::var("ENVOY_SERIAL_NUMBER")?;
-
-    // Step 1: Create Entrez client and generate JWT token
-    let entrez = Entrez::default();
-    entrez.login_with_env().await?;
-    let token = entrez
-        .generate_token(&envoy_name, &envoy_serial, true)
+    envoy
+        .limits()
+        .set_export_limit(&ExportLimit::export(0.0))
         .await?;
-    println!("Generated JWT token for authentication");
+    println!("Export limit: {:?}", envoy.limits().export_limit().await?);
 
-    // Step 2: Create Envoy client and authenticate with the token
-    let envoy = Envoy::new(&envoy_host);
-    envoy.authenticate(&token).await?;
-    println!("Successfully authenticated with Envoy device");
+    Ok(())
+}
 
-    // Step 3: List the grid profiles.
-    //
-    // TODO(phase-2): confirm the real index.json field names against the
-    // device; the model assumes selected_profile / selected_profile_id /
-    // profiles[].profile_id.
-    let index = envoy.get_grid_profiles().await?;
+#[tokio::test]
+#[ignore = "Requires local Envoy device and Enphase credentials"]
+async fn list_grid_profiles() -> Result<(), Box<dyn core::error::Error>> {
+    let index = envoy()?.grid_profile().list().await?;
+
     println!("Active profile: {}", index.selected_profile_id);
     println!("Available profiles: {}", index.profiles.len());
-
     Ok(())
 }
 
 #[tokio::test]
 #[ignore = "Requires local Envoy device and Enphase credentials"]
-async fn self_authenticating_envoy() -> Result<(), Box<dyn core::error::Error>> {
-    has_credentials()?;
+async fn read_inventory() -> Result<(), Box<dyn core::error::Error>> {
+    let sections = envoy()?.system().inventory().await?;
 
-    let username = std::env::var("ENTREZ_USERNAME")?;
-    let password = std::env::var("ENTREZ_PASSWORD")?;
-    let envoy_host = std::env::var("ENVOY_HOST")?;
-    let envoy_name = std::env::var("ENVOY_NAME")?;
-    let envoy_serial = std::env::var("ENVOY_SERIAL_NUMBER")?;
-
-    // Build a self-authenticating Envoy: no explicit login/token/authenticate
-    // dance — the client acquires and refreshes its token on demand.
-    let credentials = Credentials::new(username, password, envoy_name, envoy_serial);
-    let envoy = Envoy::with_auth(&envoy_host, Entrez::default(), credentials);
-
-    // The first call triggers the login → token → authenticate flow.
-    let is_on = envoy.get_power_state("603980032").await?;
-    println!("Power is {}", if is_on { "on" } else { "off" });
-
-    // A subsequent call reuses the held token (or refreshes on 401).
-    let settings = envoy.get_dpel().await?;
-    println!("Read back DPEL settings: {settings:?}");
-
-    Ok(())
-}
-
-#[tokio::test]
-#[ignore = "Requires local Envoy device and Enphase credentials"]
-async fn authenticate_and_get_inverters() -> Result<(), Box<dyn core::error::Error>> {
-    has_credentials()?;
-
-    let envoy_host = std::env::var("ENVOY_HOST")?;
-    let envoy_name = std::env::var("ENVOY_NAME")?;
-    let envoy_serial = std::env::var("ENVOY_SERIAL_NUMBER")?;
-
-    // Step 1: Create Entrez client and generate JWT token
-    let entrez = Entrez::default();
-    entrez.login_with_env().await?;
-    let token = entrez
-        .generate_token(&envoy_name, &envoy_serial, true)
-        .await?;
-    println!("Generated JWT token for authentication");
-
-    // Step 2: Create Envoy client and authenticate with the token
-    let envoy = Envoy::new(&envoy_host);
-    envoy.authenticate(&token).await?;
-    println!("Successfully authenticated with Envoy device");
-
-    // Step 3: Enumerate the array's inverters.
-    //
-    // TODO(phase-2): confirm the real /inventory.json section type and serial
-    // field names against the device; the model assumes a top-level array of
-    // sections with type == "PCU" and devices[].serial_num.
-    let serials = envoy.get_inverters().await?;
-    println!("Found {} inverters: {serials:?}", serials.len());
-
+    for section in &sections {
+        println!("{}: {} devices", section.kind, section.devices.len());
+    }
     Ok(())
 }
 
 #[tokio::test]
 #[ignore = "Requires local Envoy device, Enphase credentials, and ENVOY_PROFILE_PACKAGE"]
-async fn authenticate_and_upload_grid_profile() -> Result<(), Box<dyn core::error::Error>> {
-    has_credentials()?;
-
-    // The profile package path is required for this test; skip (pass) if unset.
+async fn upload_and_select_grid_profile() -> Result<(), Box<dyn core::error::Error>> {
+    // Without a package there is nothing to upload.
     let Ok(package_path) = std::env::var("ENVOY_PROFILE_PACKAGE") else {
         println!("ENVOY_PROFILE_PACKAGE not set; skipping");
         return Ok(());
     };
+    let envoy = envoy()?;
 
-    let envoy_host = std::env::var("ENVOY_HOST")?;
-    let envoy_name = std::env::var("ENVOY_NAME")?;
-    let envoy_serial = std::env::var("ENVOY_SERIAL_NUMBER")?;
-
-    // Step 1: Create Entrez client and generate JWT token
-    let entrez = Entrez::default();
-    entrez.login_with_env().await?;
-    let token = entrez
-        .generate_token(&envoy_name, &envoy_serial, true)
+    // On 8.x only one profile persists, so upload immediately before selecting.
+    envoy
+        .grid_profile()
+        .upload(std::fs::read(&package_path)?)
         .await?;
-    println!("Generated JWT token for authentication");
-
-    // Step 2: Create Envoy client and authenticate with the token
-    let envoy = Envoy::new(&envoy_host);
-    envoy.authenticate(&token).await?;
-    println!("Successfully authenticated with Envoy device");
-
-    // Step 3: Upload the profile package, then select it.
-    //
-    // This is the offline profile-switch path (spec phase 2): on 8.x only one
-    // profile persists, so a package must be uploaded immediately before it can
-    // be selected. ENVOY_PROFILE_ID, if set, is the id to select afterwards.
-    let package = std::fs::read(&package_path)?;
-    envoy.upload_grid_profile(package).await?;
     println!("Uploaded grid profile package from {package_path}");
 
     if let Ok(profile_id) = std::env::var("ENVOY_PROFILE_ID") {
-        envoy.select_grid_profile(&profile_id).await?;
+        envoy.grid_profile().select(&profile_id).await?;
         println!("Selected grid profile {profile_id}");
     }
 

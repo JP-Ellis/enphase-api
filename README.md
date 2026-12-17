@@ -66,7 +66,7 @@ A Rust client library for interacting with Enphase solar systems via the Entrez 
 
 > [!NOTE]
 >
-> This library is in early development. Currently, only authentication and basic power control are implemented. Additional API endpoints will be added over time. **Contributions are very welcome!**
+> This library is in early development. It covers inverter power control, export limits, grid profiles and the device inventory. More endpoints will be added over time. **Contributions are very welcome!**
 
 ## Installation
 
@@ -74,90 +74,63 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-enphase-api = "1"
-tokio = "1"
+enphase-api = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
 This library uses async/await and requires an async runtime like [tokio](https://tokio.rs/).
 
 ## Quick Start
 
-```rust
-use enphase_api::{Entrez, Envoy, PowerState};
+```rust,no_run
+use enphase_api::auth::Enlighten;
+use enphase_api::limits::ExportLimit;
+use enphase_api::types::PowerState;
+use enphase_api::Envoy;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // Step 1: Authenticate with Enphase Entrez and get a JWT token
-    let entrez = Entrez::default();
-    entrez.login("your-email@example.com", "your-password").await?;
-    let token = entrez.generate_token("your-site-name", "your-envoy-serial", true).await?;
+    // Enlighten credentials are exchanged for a token on the first request,
+    // and the token is replaced before it expires.
+    let envoy = Envoy::builder()
+        .host("envoy.local") // or an IP address like "192.168.1.100"
+        .token_provider(Enlighten::new(
+            "your-email@example.com",
+            "your-password",
+            "your-envoy-serial",
+        ))
+        .build()?;
 
-    // Step 2: Connect to your local Envoy gateway
-    let envoy = Envoy::new("envoy.local");
-    envoy.authenticate(&token).await?;
+    // Switch off every inverter.
+    for inverter in envoy.inverters().list().await? {
+        envoy
+            .inverters()
+            .set_power(inverter.eid(), PowerState::Off)
+            .await?;
+    }
 
-    // Step 3: Control your system (example: set power state)
-    envoy.set_power_state("device-serial-number", PowerState::On).await?;
+    // Cap grid export at 3.5 kW.
+    envoy
+        .limits()
+        .set_export_limit(&ExportLimit::export(3500.0))
+        .await?;
 
     Ok(())
 }
 ```
 
-The library supports Enphase's two-step authentication:
-
-1.  **Entrez Cloud Service**: Authenticate with your Enphase account to generate JWT tokens
-2.  **Local Envoy Gateway**: Use the JWT token to access your local Envoy device
-
-The client then remembers the authentication state for subsequent API calls. Note that the JWT token has a limited lifespan and re-authentication may be necessary.
-
-**Note:** All API methods are async and require `.await`. You'll need an async runtime like [tokio](https://tokio.rs/) to run the examples.
-
-### Using Environment Variables
-
-For convenience, you can use environment variables for authentication:
-
-```rust
-use enphase_api::{Entrez, Envoy};
-
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // Set these environment variables:
-    // - ENTREZ_USERNAME
-    // - ENTREZ_PASSWORD
-    let entrez = Entrez::default();
-    entrez.login_with_env().await?;
-
-    let token = entrez.generate_token("your-site-name", "your-envoy-serial", true).await?;
-
-    let envoy = Envoy::new("envoy.local"); // or use IP address like "192.168.1.100"
-    envoy.authenticate(&token).await?;
-
-    Ok(())
-}
-```
+`Envoy` is a cheap, cloneable handle. Each area of the gateway has an accessor: `system()`, `inverters()`, `limits()` and `grid_profile()`. Tokens come from a `TokenProvider`: `Enlighten` uses Enphase's JSON flow and `EntrezForm` uses the HTML form flow. A `FileTokenStore` keeps the token between runs.
 
 ## Current API Coverage
 
-This library is in early development. Currently implemented:
+| Accessor         | Methods                                                                   |
+| ---------------- | ------------------------------------------------------------------------- |
+| `system()`       | `inventory()`                                                             |
+| `inverters()`    | `list()`, `power()`, `set_power()`, `all_power()`, `set_all_power()`      |
+| `limits()`       | `export_limit()`, `set_export_limit()`                                    |
+| `grid_profile()` | `list()`, `select()`, `upload()`                                          |
 
-### Entrez Client
-
--   User authentication ([`login`](src/client/entrez.rs), [`login_with_env`](src/client/entrez.rs))
--   JWT token generation for Envoy devices ([`generate_token`](src/client/entrez.rs))
-
-### Envoy Client
-
--   JWT authentication ([`authenticate`](src/client/envoy.rs))
--   Power state control ([`set_power_state`](src/client/envoy.rs))
-
-### Planned Features
-
-The following features are planned for future releases:
-
--   **Production API**: Real-time solar production data
--   **Consumption API**: Energy consumption monitoring
--   **Inverter API**: Individual inverter performance data
--   **System API**: Overall system information and status
+`Envoy::get_json`, `get_text`, `send_json` and `send_text` reach endpoints that have no wrapper yet, with authentication and session handling applied.
 
 **We welcome contributions!** If you need a specific API endpoint, please consider opening an issue or submitting a pull request.
 
@@ -192,9 +165,9 @@ cargo nextest run
 
 Unit tests cover:
 
--   Entrez client: login, token generation, environment-based auth
--   Envoy client: JWT authentication, power state control
--   Models: PowerState and PowerStatusResponse serialization
+-   Token providers and stores
+-   Envoy handle: session cookie, token refresh and retry
+-   Area accessors: inventory, inverters, limits and grid profiles
 
 These tests rely on fixtures stored in the `fixtures/` directory, which contain sanitized HTTP request/response pairs. These fixtures can be recreated or updated using the script:
 
