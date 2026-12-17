@@ -4,12 +4,13 @@
 
 extern crate alloc;
 
+#[cfg(any())]
 mod client;
 mod error;
+#[cfg(any())]
 pub mod models;
+mod open_enum;
+pub mod types;
 
-// Export main clients
-pub use client::{auth::Credentials, entrez::Entrez, envoy::Envoy};
-
-// Export error types (both names for compatibility)
-pub use error::{EnphaseError, Result};
+pub use error::{AuthError, Error, Result};
+pub use reqwest;

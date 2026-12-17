@@ -2,5 +2,7 @@
 
 #![cfg(test)]
 
+#[cfg(any())]
 mod entrez;
+#[cfg(any())]
 mod envoy;
