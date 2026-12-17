@@ -12,6 +12,7 @@
 #   ENVOY_HOST
 #   ENVOY_NAME
 #   ENVOY_SERIAL_NUMBER
+#   ENVOY_UNCOMMISSIONED (optional, `true` or `false`; default `false`)
 #
 set -euo pipefail
 
@@ -23,6 +24,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 FIXTURES_DIR="$PROJECT_ROOT/fixtures"
 ENTREZ_BASE_URL="${ENTREZ_BASE_URL:-https://entrez.enphaseenergy.com}"
+ENVOY_UNCOMMISSIONED="${ENVOY_UNCOMMISSIONED:-false}"
 TMP_DIR=$(mktemp -d)
 COOKIE_JAR="$TMP_DIR/cookies.txt"
 
@@ -57,8 +59,8 @@ trap cleanup EXIT
 
 # Sanitize JWT tokens in content
 #
-# Replaces JWT tokens (eyJ...) with a placeholder to prevent leaking
-# sensitive authentication data.
+# Replaces JWT tokens (eyJ...) with a fixed owner token for serial
+# 121212121212 that expires in 2100, so tests can still parse it.
 #
 # Usage:
 #   sanitize_token <content>
@@ -71,9 +73,8 @@ trap cleanup EXIT
 #
 sanitize_token() {
   local content="$1"
-  # Replace JWT tokens (eyJ...) with placeholder
   echo "$content" |
-    sed -E 's/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/SANITIZED_JWT_TOKEN/g'
+    sed -E 's/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiIxMjEyMTIxMjEyMTIiLCJlbnBoYXNlVXNlciI6Im93bmVyIiwiZXhwIjo0MTAyNDQ0ODAwfQ.sig/g'
 }
 
 # Sanitize cookies in content
@@ -395,7 +396,7 @@ capture_entrez_generate_token() {
   local output
   output=$(capture_curl \
     -X POST \
-    --data-raw "uncommissioned=on&Site=$normalized_site&serialNum=$ENVOY_SERIAL_NUMBER" \
+    --data-raw "uncommissioned=$ENVOY_UNCOMMISSIONED&Site=$normalized_site&serialNum=$ENVOY_SERIAL_NUMBER" \
     -H "Content-Type: application/x-www-form-urlencoded" \
     "$ENTREZ_BASE_URL/entrez_tokens" \
     --with-cookies)
@@ -520,6 +521,9 @@ Environment variables (required):
   ENVOY_SERIAL_NUMBER   Your Envoy device serial number
   ENVOY_LOCAL_ID        Your Envoy device local ID (i.e., after /ivp/mod/)
 
+Environment variables (optional):
+  ENVOY_UNCOMMISSIONED  Request an uncommissioned token: true or false (default)
+
 Example:
   $0
   $0 --dry-run
@@ -551,6 +555,9 @@ main() {
   assert_env ENVOY_NAME
   assert_env ENVOY_SERIAL_NUMBER
   assert_env ENVOY_LOCAL_ID
+  if [[ $ENVOY_UNCOMMISSIONED != true && $ENVOY_UNCOMMISSIONED != false ]]; then
+    err "ENVOY_UNCOMMISSIONED must be true or false"
+  fi
 
   info "Starting fixture generation..."
   info "Fixtures will be saved to: $FIXTURES_DIR"
