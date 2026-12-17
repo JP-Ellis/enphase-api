@@ -16,5 +16,5 @@ pub mod types;
 
 pub use auth::Token;
 pub use envoy::{Envoy, EnvoyBuilder};
-pub use error::{AuthError, Error, Result};
+pub use error::{Error, Result};
 pub use reqwest;
