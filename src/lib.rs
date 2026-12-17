@@ -4,6 +4,7 @@
 
 extern crate alloc;
 
+pub mod auth;
 #[cfg(any())]
 mod client;
 mod error;
@@ -12,5 +13,6 @@ pub mod models;
 mod open_enum;
 pub mod types;
 
+pub use auth::Token;
 pub use error::{AuthError, Error, Result};
 pub use reqwest;
