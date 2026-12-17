@@ -2,15 +2,18 @@
 
 use alloc::collections::BTreeMap;
 
+use futures_util::stream::{self, BoxStream, Stream, StreamExt as _};
 use reqwest::Method;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::envoy::{Body, Envoy, PathSpec, RequestSpec};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::types::{MeasurementType, MeterEid};
 
+/// Path of the server-sent meter stream.
+const STREAM_PATH: &str = "/stream/meter";
 /// Path of the live-data stream switch.
 const LIVE_STREAM_PATH: &str = "/ivp/livedata/stream";
 
@@ -304,6 +307,39 @@ impl Meters {
     #[inline]
     pub async fn disable_live_stream(&self) -> Result<()> {
         self.set_live_stream(0).await
+    }
+
+    /// Stream live meter values (`GET /stream/meter`, server-sent events).
+    ///
+    /// The gateway sends a frame about once a second while the connection
+    /// stays open. The endpoint needs the `prov` role or higher.
+    ///
+    /// # Returns
+    ///
+    /// A stream of [`StreamFrame`]s. A frame that does not decode yields one
+    /// [`Error::Decode`] and the stream continues. A connection that drops
+    /// yields one error and the stream ends.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Status`] for a non-success status (401 or 403 when
+    /// the token's role is too low), and a transport or authentication error
+    /// if the request cannot be made.
+    #[inline]
+    pub async fn stream(&self) -> Result<impl Stream<Item = Result<StreamFrame>> + Send + 'static> {
+        let response = self
+            .envoy
+            .execute_response(RequestSpec::new(Method::GET, PathSpec::Raw(STREAM_PATH)))
+            .await?;
+        let state = FrameReader {
+            bytes: response
+                .bytes_stream()
+                .map(|chunk| chunk.map(|bytes| bytes.to_vec()))
+                .boxed(),
+            buffer: Vec::new(),
+            done: false,
+        };
+        Ok(stream::unfold(state, FrameReader::next_frame))
     }
 
     /// Send `{"enable": enable}` to the live-data stream switch.
@@ -695,6 +731,128 @@ pub struct LiveStream {
     pub sc_stream: Option<String>,
 }
 
+// MARK: Stream
+
+/// One frame of [`Meters::stream`].
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct StreamFrame {
+    /// Production meter.
+    #[serde(default)]
+    pub production: Phases,
+    /// Net consumption meter.
+    #[serde(rename = "net-consumption", default)]
+    pub net_consumption: Phases,
+    /// Total consumption meter.
+    #[serde(rename = "total-consumption", default)]
+    pub total_consumption: Phases,
+}
+
+/// Per-phase samples of one meter in a [`StreamFrame`].
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct Phases {
+    /// Phase A (L1).
+    #[serde(rename = "ph-a")]
+    pub ph_a: Option<PhaseSample>,
+    /// Phase B (L2).
+    #[serde(rename = "ph-b")]
+    pub ph_b: Option<PhaseSample>,
+    /// Phase C (L3).
+    #[serde(rename = "ph-c")]
+    pub ph_c: Option<PhaseSample>,
+}
+
+/// One phase's values in a [`Phases`].
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct PhaseSample {
+    /// Active power in W.
+    pub p: f64,
+    /// Reactive power in var.
+    pub q: f64,
+    /// Apparent power in VA.
+    pub s: f64,
+    /// RMS voltage in V.
+    pub v: f64,
+    /// RMS current in A.
+    pub i: f64,
+    /// Power factor.
+    pub pf: f64,
+    /// Frequency in Hz.
+    pub f: f64,
+}
+
+/// Splits a server-sent event body into decoded [`StreamFrame`]s.
+struct FrameReader {
+    /// Body chunks as they arrive.
+    bytes: BoxStream<'static, reqwest::Result<Vec<u8>>>,
+    /// Bytes received but not yet part of a complete event.
+    buffer: Vec<u8>,
+    /// Whether the stream has ended or failed.
+    done: bool,
+}
+
+impl FrameReader {
+    /// Produce the next frame, or `None` once the body is exhausted.
+    async fn next_frame(mut self) -> Option<(Result<StreamFrame>, Self)> {
+        loop {
+            if let Some(event) = self.take_event() {
+                if let Some(frame) = decode_event(&event) {
+                    return Some((frame, self));
+                }
+                continue;
+            }
+            if self.done {
+                return None;
+            }
+            match self.bytes.next().await {
+                Some(Ok(chunk)) => self
+                    .buffer
+                    .extend(chunk.iter().copied().filter(|byte| *byte != b'\r')),
+                Some(Err(err)) => {
+                    self.done = true;
+                    return Some((Err(err.into()), self));
+                }
+                None => {
+                    self.done = true;
+                    let rest = core::mem::take(&mut self.buffer);
+                    let event = String::from_utf8_lossy(&rest);
+                    if let Some(frame) = decode_event(&event) {
+                        return Some((frame, self));
+                    }
+                    return None;
+                }
+            }
+        }
+    }
+
+    /// Remove and return the next complete event from the buffer.
+    fn take_event(&mut self) -> Option<String> {
+        let end = self.buffer.windows(2).position(|pair| pair == b"\n\n")?;
+        let event: Vec<u8> = self.buffer.drain(..end.saturating_add(2)).collect();
+        Some(String::from_utf8_lossy(&event).into_owned())
+    }
+}
+
+/// Decode the `data:` lines of one event, or `None` if it has none.
+fn decode_event(event: &str) -> Option<Result<StreamFrame>> {
+    let data: Vec<&str> = event
+        .lines()
+        .filter_map(|line| line.strip_prefix("data:"))
+        .map(|value| value.strip_prefix(' ').unwrap_or(value))
+        .collect();
+    if data.is_empty() {
+        return None;
+    }
+    Some(
+        serde_json::from_str(&data.join("\n")).map_err(|source| Error::Decode {
+            path: STREAM_PATH.to_owned(),
+            source: Box::new(source),
+        }),
+    )
+}
+
 // MARK: Tests
 
 #[cfg(test)]
@@ -843,6 +1001,86 @@ mod tests {
                 MeasurementType::Other("backfeed".to_owned()),
                 json!("backfeed")
             )
+        );
+    }
+
+    /// The three frames of the `/stream/meter` fixture.
+    const STREAM: &str = include_str!("../fixtures/envoy/stream-meter.txt");
+
+    /// Serve `body` as an event stream at `/stream/meter` and collect what
+    /// `stream()` yields, as `"ok"` or the error's message.
+    async fn collect_stream(body: String) -> (Vec<String>, Vec<crate::meters::StreamFrame>) {
+        use futures_util::StreamExt as _;
+
+        let server = MockServer::start().await;
+        mount_get(
+            &server,
+            "/stream/meter",
+            ResponseTemplate::new(200)
+                .insert_header("content-type", "text/event-stream")
+                .set_body_string(body),
+        )
+        .await;
+        let items: Vec<_> = test_envoy(&server)
+            .meters()
+            .stream()
+            .await
+            .expect("stream opens")
+            .collect()
+            .await;
+        let mut frames = Vec::new();
+        let outcomes = items
+            .into_iter()
+            .map(|item| match item {
+                Ok(frame) => {
+                    frames.push(frame);
+                    "ok".to_owned()
+                }
+                Err(error) => error.to_string(),
+            })
+            .collect();
+        (outcomes, frames)
+    }
+
+    #[tokio::test]
+    async fn stream_yields_frames() {
+        let (outcomes, frames) = collect_stream(STREAM.to_owned()).await;
+
+        assert_eq!(outcomes, ["ok", "ok", "ok"]);
+        insta::assert_debug_snapshot!(frames.first());
+    }
+
+    #[tokio::test]
+    async fn stream_malformed_frame_continues() {
+        let mut frames = STREAM.split("\n\n");
+        let body = format!(
+            "{}\n\ndata: {{not json\n\n{}\n\n",
+            frames.next().expect("fixture has frame 1"),
+            frames.nth(1).expect("fixture has frame 3"),
+        );
+
+        let (outcomes, _frames) = collect_stream(body).await;
+
+        assert_eq!(
+            outcomes,
+            ["ok", "could not decode response from /stream/meter", "ok"]
+        );
+    }
+
+    #[tokio::test]
+    async fn stream_truncated_body_errs_then_ends() {
+        let cut = STREAM
+            .match_indices("\n\n")
+            .next()
+            .map(|(end, _)| end.saturating_add(40))
+            .expect("fixture has a frame break");
+        let body = STREAM.get(..cut).expect("cut is on a char boundary");
+
+        let (outcomes, _frames) = collect_stream(body.to_owned()).await;
+
+        assert_eq!(
+            outcomes,
+            ["ok", "could not decode response from /stream/meter"]
         );
     }
 }

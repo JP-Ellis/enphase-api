@@ -278,6 +278,19 @@ impl Envoy {
         self.inner.execute(&spec).await.map(|(_path, body)| body)
     }
 
+    /// Send `spec` and return the successful response unread, for bodies
+    /// that are consumed as a stream.
+    ///
+    /// # Errors
+    ///
+    /// As [`Envoy::execute`].
+    pub(crate) async fn execute_response(&self, spec: RequestSpec<'_>) -> Result<Response> {
+        self.inner
+            .respond(&spec)
+            .await
+            .map(|(_path, response)| response)
+    }
+
     /// Send `spec` and decode the JSON response.
     ///
     /// # Errors
@@ -413,6 +426,13 @@ impl Body {
 impl Inner {
     /// Send `spec`, refreshing once on 401, and return the URL path and body.
     async fn execute(&self, spec: &RequestSpec<'_>) -> Result<(String, String)> {
+        let (path, response) = self.respond(spec).await?;
+        Ok((path, response.text().await?))
+    }
+
+    /// Send `spec`, refreshing once on 401, and return the URL path and the
+    /// successful response before its body is read.
+    async fn respond(&self, spec: &RequestSpec<'_>) -> Result<(String, Response)> {
         let mut url = spec.path.resolve(&self.base_url)?;
         if !spec.query.is_empty() {
             url.query_pairs_mut().extend_pairs(spec.query);
@@ -434,7 +454,7 @@ impl Inner {
                 status,
             });
         }
-        Ok((url.path().to_owned(), response.text().await?))
+        Ok((url.path().to_owned(), response))
     }
 
     /// Copy out the current credentials, renewing them first if needed.
