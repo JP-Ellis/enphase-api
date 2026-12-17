@@ -1,7 +1,7 @@
 //! # Error types for the Enphase API client
 
 use core::error::Error as StdError;
-use std::time::SystemTime;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use reqwest::{Method, StatusCode};
 
@@ -53,7 +53,7 @@ pub enum Error {
     Auth(AuthError),
 
     /// The token has expired and cannot be refreshed.
-    #[error("token expired at {expired_at:?}")]
+    #[error("token expired at {} (unix time)", unix_seconds(expired_at))]
     TokenExpired {
         /// Instant the token stopped being valid.
         expired_at: SystemTime,
@@ -153,6 +153,12 @@ impl From<AuthError> for Error {
     }
 }
 
+/// Whole seconds from the Unix epoch to `time`, or 0 for an earlier time.
+fn unix_seconds(time: &SystemTime) -> u64 {
+    time.duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
 /// Result type for Enphase API operations.
 pub type Result<T> = core::result::Result<T, Error>;
 
@@ -189,6 +195,7 @@ mod tests {
     #[rstest]
     #[case::unauthorized(status(StatusCode::UNAUTHORIZED), Some(401), true)]
     #[case::not_found(status(StatusCode::NOT_FOUND), Some(404), false)]
+    #[case::forbidden(status(StatusCode::FORBIDDEN), Some(403), true)]
     #[case::auth(Error::Auth(AuthError::MissingSessionId), None, true)]
     #[case::invalid_input(Error::InvalidInput("x".to_owned()), None, false)]
     fn error_status_and_is_auth(
@@ -198,6 +205,14 @@ mod tests {
     ) {
         assert_eq!(error.status().map(|status| status.as_u16()), code);
         assert_eq!(error.is_auth(), is_auth);
+    }
+
+    #[test]
+    fn token_expired_displays_unix_seconds() {
+        let error = Error::TokenExpired {
+            expired_at: UNIX_EPOCH + core::time::Duration::from_secs(1_234_567_890),
+        };
+        assert_eq!(error.to_string(), "token expired at 1234567890 (unix time)");
     }
 
     #[test]
