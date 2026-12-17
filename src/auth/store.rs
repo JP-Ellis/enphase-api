@@ -27,13 +27,14 @@ impl FileTokenStore {
 impl TokenStore for FileTokenStore {
     #[inline]
     fn load(&self) -> Result<Option<Token>> {
-        let raw = match std::fs::read_to_string(&self.path) {
+        let bytes = match std::fs::read(&self.path) {
             Ok(raw) => raw,
             Err(err) if err.kind() == ErrorKind::NotFound => return Ok(None),
             Err(err) => return Err(err.into()),
         };
-        Ok(Token::parse(raw.trim())
+        Ok(core::str::from_utf8(&bytes)
             .ok()
+            .and_then(|raw| Token::parse(raw).ok())
             .filter(|token| !token.is_expired()))
     }
 
@@ -116,13 +117,14 @@ mod tests {
     }
 
     #[rstest]
-    #[case::expired_jwt(Some(jwt(&json!({"exp": 1_u64, "enphaseUser": "owner"}))))]
-    #[case::garbage(Some("not a token".to_owned()))]
-    #[case::missing_file(None)]
-    fn file_store_ignores(#[case] contents: Option<String>) {
-        let path = TempPath::new(&format!("ignores-{}", contents.is_some()));
-        if let Some(text) = &contents {
-            std::fs::write(&path.0, text).expect("fixture written");
+    #[case::expired_jwt("expired_jwt", Some(jwt(&json!({"exp": 1_u64, "enphaseUser": "owner"})).into_bytes()))]
+    #[case::garbage("garbage", Some(b"not a token".to_vec()))]
+    #[case::non_utf8("non_utf8", Some(vec![0xff, 0xfe, 0x00]))]
+    #[case::missing_file("missing_file", None)]
+    fn file_store_ignores(#[case] id: &str, #[case] contents: Option<Vec<u8>>) {
+        let path = TempPath::new(&format!("ignores-{id}"));
+        if let Some(bytes) = &contents {
+            std::fs::write(&path.0, bytes).expect("fixture written");
         }
         let store = FileTokenStore::new(&path.0);
         assert_eq!(store.load().expect("load succeeds"), None);
