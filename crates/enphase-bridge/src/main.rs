@@ -5,7 +5,6 @@
 
 use std::process::ExitCode;
 
-use clap::Parser as _;
 use tracing::error;
 
 use enphase_bridge::cli::{Args, Command};
@@ -21,7 +20,7 @@ use enphase_bridge::{bridge, logging, version};
     reason = "the version subcommand prints version information to stdout"
 )]
 async fn main() -> ExitCode {
-    let args = Args::parse();
+    let args = Args::parse_validated();
     logging::setup_tracing(args.verbosity);
 
     let result = if matches!(args.command, Some(Command::Version)) {

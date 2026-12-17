@@ -19,10 +19,11 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::mpsc;
 use tracing::{info, warn};
 
-use enphase_api::{Credentials, Entrez, Envoy};
+use enphase_api::Envoy;
+use enphase_api::auth::{Enlighten, EntrezForm, FileTokenStore};
 
 use crate::cache::{PublishMessage, StateCache};
-use crate::cli::Args;
+use crate::cli::{Args, TokenSource};
 use crate::controls::{EnphaseControls, EnvoyControls};
 use crate::discovery::{discovery_configs, zero_export_discovery_clear};
 use crate::payload::{Command, parse_command};
@@ -261,26 +262,35 @@ fn require<'arg>(value: Option<&'arg str>, flag: &str, env: &str) -> anyhow::Res
 ///
 /// # Errors
 ///
-/// Returns an error if any required Enphase identity argument is missing.
+/// Returns an error if any required Enphase identity argument is missing or the
+/// client cannot be built.
 fn build_controls(args: &Args) -> anyhow::Result<EnvoyControls> {
-    let credentials = Credentials::new(
-        require(args.username.as_deref(), "username", "ENPHASE_USERNAME")?,
-        require(args.password.as_deref(), "password", "ENPHASE_PASSWORD")?,
-        require(args.site_name.as_deref(), "site-name", "ENPHASE_SITE_NAME")?,
-        require(
-            args.serial_number.as_deref(),
-            "serial-number",
-            "ENPHASE_SERIAL_NUMBER",
-        )?,
-    )
-    .commissioned(args.commissioned);
-
+    let username = require(args.username.as_deref(), "username", "ENPHASE_USERNAME")?;
+    let password = require(args.password.as_deref(), "password", "ENPHASE_PASSWORD")?;
+    let serial = require(
+        args.serial_number.as_deref(),
+        "serial-number",
+        "ENPHASE_SERIAL_NUMBER",
+    )?;
     let host = require(args.host.as_deref(), "host", "ENVOY_HOST")?;
-    let mut envoy = Envoy::with_auth(host, Entrez::default(), credentials);
+
+    let mut builder = Envoy::builder().host(host);
+    builder = match args.token_source {
+        TokenSource::Enlighten => {
+            builder.token_provider(Enlighten::new(username, password, serial))
+        }
+        TokenSource::EntrezForm => {
+            let site_name = require(args.site_name.as_deref(), "site-name", "ENPHASE_SITE_NAME")?;
+            builder.token_provider(
+                EntrezForm::new(username, password, site_name, serial)
+                    .commissioned(args.commissioned.unwrap_or(true)),
+            )
+        }
+    };
     if let Some(path) = &args.token_cache {
-        envoy = envoy.with_token_cache(path.clone());
+        builder = builder.token_store(FileTokenStore::new(path.clone()));
     }
-    Ok(EnvoyControls::new(envoy))
+    Ok(EnvoyControls::new(builder.build()?))
 }
 
 /// Build the MQTT options, including the availability Last Will.
@@ -848,8 +858,6 @@ mod tests {
             "pass",
             "--host",
             "envoy.local",
-            "--site-name",
-            "Site",
             "--serial-number",
             "121212121212",
         ];
