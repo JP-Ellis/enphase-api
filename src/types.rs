@@ -124,6 +124,8 @@ mod tests {
     #[case::hundred(100, true)]
     #[case::over(101, false)]
     fn percent_bounds(#[case] value: u8, #[case] ok: bool) {
+        let decoded = serde_json::from_str::<Percent>(&value.to_string());
+        assert_eq!(decoded.is_ok(), ok, "{decoded:?}");
         let result = Percent::new(value);
         if ok {
             assert_eq!(result.expect("in range").get(), value);

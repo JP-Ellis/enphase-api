@@ -9,7 +9,7 @@ use pretty_assertions::assert_eq;
 use reqwest::{Method, StatusCode, Url};
 use rstest::rstest;
 use serde_json::json;
-use wiremock::matchers::{header, method, path};
+use wiremock::matchers::{body_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use super::test_support::{
@@ -586,4 +586,157 @@ fn token_of(provider: &CountingProvider) -> Token {
         .first()
         .cloned()
         .expect("provider has a token")
+}
+
+/// A store whose file cannot be read.
+#[derive(Debug)]
+struct UnreadableStore;
+
+impl TokenStore for UnreadableStore {
+    fn load(&self) -> Result<Option<Token>> {
+        Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied).into())
+    }
+
+    fn save(&self, _token: &Token) -> Result<()> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn unreadable_store_falls_back_to_provider() {
+    let server = MockServer::start().await;
+    mount_get(&server, "/x", ResponseTemplate::new(200)).await;
+    let provider = CountingProvider::new(&[token(LONG, "fetched")]);
+    mount_check_jwt(&server).await;
+    let envoy = test_builder(&server)
+        .token_provider(provider.clone())
+        .token_store(UnreadableStore)
+        .build()
+        .expect("Envoy builds");
+
+    envoy.get_text("/x").await.expect("request succeeds");
+
+    assert_eq!(provider.fetches(), 1);
+}
+
+#[rstest]
+#[case::renewing_held_token(true, 1)]
+#[case::opening_with_stored_token(false, 0)]
+#[tokio::test]
+async fn gateway_failure_during_session_setup_is_returned(
+    #[case] held: bool,
+    #[case] expected_fetches: usize,
+) {
+    let server = MockServer::start().await;
+    if held {
+        Mock::given(method("GET"))
+            .and(path("/auth/check_jwt"))
+            .respond_with(fixture_response("envoy", "authenticate-valid"))
+            .up_to_n_times(1)
+            .with_priority(1)
+            .mount(&server)
+            .await;
+    }
+    Mock::given(method("GET"))
+        .and(path("/auth/check_jwt"))
+        .respond_with(ResponseTemplate::new(500))
+        .mount(&server)
+        .await;
+    mount_get(&server, "/x", ResponseTemplate::new(401)).await;
+    let provider = CountingProvider::new(&[token(LONG, "fetched")]);
+    let base = test_builder(&server).token_provider(provider.clone());
+    let envoy = if held {
+        base
+    } else {
+        base.token_store(FixedStore(token(LONG, "stored")))
+    }
+    .build()
+    .expect("Envoy builds");
+
+    let error = envoy.get_text("/x").await.expect_err("session setup fails");
+
+    assert_eq!(
+        (error.to_string(), provider.fetches()),
+        (
+            "GET /auth/check_jwt returned 500 Internal Server Error".to_owned(),
+            expected_fetches
+        )
+    );
+}
+
+#[tokio::test]
+async fn send_json_sends_body_and_decodes_reply() {
+    let server = MockServer::start().await;
+    Mock::given(method("PUT"))
+        .and(path("/admin/lib/tariff"))
+        .and(header("content-type", "application/json"))
+        .and(body_json(json!({"tariff": {"currency": "AUD"}})))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"status": "ok"})))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let reply: serde_json::Value = test_envoy(&server)
+        .send_json(
+            Method::PUT,
+            "/admin/lib/tariff",
+            &json!({"tariff": {"currency": "AUD"}}),
+        )
+        .await
+        .expect("request succeeds");
+
+    assert_eq!(reply, json!({"status": "ok"}));
+}
+
+#[tokio::test]
+async fn custom_http_client_is_used() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/x"))
+        .and(header("x-client", "custom"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let mut headers = reqwest::header::HeaderMap::new();
+    headers.insert(
+        "x-client",
+        reqwest::header::HeaderValue::from_static("custom"),
+    );
+    let client = reqwest::Client::builder()
+        .default_headers(headers)
+        .build()
+        .expect("client builds");
+
+    test_builder(&server)
+        .http_client(client)
+        .build()
+        .expect("Envoy builds")
+        .get_text("/x")
+        .await
+        .expect("request goes through the custom client");
+}
+
+#[tokio::test]
+async fn debug_omits_credentials() {
+    let server = MockServer::start().await;
+    mount_get(&server, "/x", ResponseTemplate::new(200)).await;
+    let held = token(LONG, "held");
+    let envoy = test_envoy_with(&server, CountingProvider::new(core::slice::from_ref(&held))).await;
+    envoy.get_text("/x").await.expect("request succeeds");
+
+    let debug = format!("{envoy:?}");
+
+    assert!(!debug.contains(held.as_str()), "{debug}");
+    assert!(!debug.contains("sessionId"), "{debug}");
+}
+
+#[test]
+fn token_store_requires_provider() {
+    let result = Envoy::builder()
+        .host("envoy.local")
+        .token_store(FixedStore(token(LONG, "stored")))
+        .build();
+
+    assert!(matches!(result, Err(Error::InvalidInput(_))), "{result:?}");
 }
