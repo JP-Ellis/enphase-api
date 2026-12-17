@@ -14,6 +14,7 @@ use reqwest::{Client, Method, Response, StatusCode, Url};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::sync::Mutex;
+use tokio::time::Instant;
 use tracing::{debug, warn};
 
 pub use builder::EnvoyBuilder;
@@ -31,6 +32,8 @@ const CHECK_JWT_PATH: &str = "/auth/check_jwt";
 const CHECK_JWT_METHOD: Method = Method::GET;
 /// Name of the session cookie set by [`CHECK_JWT_PATH`].
 const SESSION_COOKIE: &str = "sessionId";
+/// Wait after a failed early refresh before the provider is asked again.
+const REFRESH_BACKOFF: Duration = Duration::from_secs(60);
 
 // MARK: Envoy
 
@@ -104,6 +107,8 @@ struct Slot {
     session: Option<String>,
     /// Incremented each time the token is replaced.
     generation: u64,
+    /// No early refresh is attempted before this instant.
+    retry_after: Option<Instant>,
 }
 
 /// Credentials copied out of the [`Slot`] for one request.
@@ -322,6 +327,12 @@ impl PathSpec<'_> {
         let url = match *self {
             Self::Raw(path) => base.join(path).map_err(|e| invalid(&e))?,
             Self::Segments(prefix, segments) => {
+                if segments
+                    .iter()
+                    .any(|segment| matches!(*segment, "." | ".."))
+                {
+                    return Err(invalid(&"path segment cannot be `.` or `..`"));
+                }
                 let mut url = base.join(prefix).map_err(|e| invalid(&e))?;
                 url.path_segments_mut()
                     .map_err(|()| invalid(&"base URL cannot have a path"))?
@@ -418,7 +429,8 @@ impl Inner {
     /// other request has renewed them since, the held token opens a new
     /// session, and only a token the gateway refuses is replaced. A token
     /// that expires within the margin is replaced, but kept while unexpired
-    /// if no replacement can be had.
+    /// if no replacement can be had; the provider is then not asked again
+    /// for [`REFRESH_BACKOFF`].
     async fn credentials(&self, stale: Option<u64>) -> Result<Option<Credentials>> {
         let Some(auth) = &self.auth else {
             return Ok(None);
@@ -430,19 +442,24 @@ impl Inner {
             slot.session = session;
             slot.generation = slot.generation.wrapping_add(1);
         }
-        if slot
-            .token
-            .as_ref()
-            .is_none_or(|token| token.expires_within(auth.margin))
+        let held_valid = slot.token.as_ref().is_some_and(|held| !held.is_expired());
+        let backing_off = held_valid && slot.retry_after.is_some_and(|at| Instant::now() < at);
+        if !backing_off
+            && slot
+                .token
+                .as_ref()
+                .is_none_or(|token| token.expires_within(auth.margin))
         {
             match self.new_session(auth, false).await {
                 Ok((token, session)) => {
                     slot.token = Some(token);
                     slot.session = session;
                     slot.generation = slot.generation.wrapping_add(1);
+                    slot.retry_after = None;
                 }
-                Err(err) if slot.token.as_ref().is_some_and(|held| !held.is_expired()) => {
+                Err(err) if held_valid => {
                     warn!(error = %err, "could not replace expiring token, keeping the current one");
+                    slot.retry_after = Instant::now().checked_add(REFRESH_BACKOFF);
                 }
                 Err(err) => return Err(err),
             }
