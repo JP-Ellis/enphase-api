@@ -1,0 +1,516 @@
+---
+source: src/telemetry.rs
+expression: decoded
+---
+Production {
+    production: [
+        Source {
+            kind: Some(
+                Inverters,
+            ),
+            active_count: Some(
+                10,
+            ),
+            reading_time: Some(
+                1672575219,
+            ),
+            measurement_type: None,
+            state: None,
+            wh_now: None,
+            totals: Measurements {
+                w_now: Some(
+                    227.0,
+                ),
+                wh_lifetime: Some(
+                    22463.0,
+                ),
+                varh_lead_lifetime: None,
+                varh_lag_lifetime: None,
+                vah_lifetime: None,
+                rms_current: None,
+                rms_voltage: None,
+                react_pwr: None,
+                apprnt_pwr: None,
+                pwr_factor: None,
+                wh_today: None,
+                wh_last_seven_days: None,
+                vah_today: None,
+                varh_lead_today: None,
+                varh_lag_today: None,
+            },
+            lines: [],
+        },
+        Source {
+            kind: Some(
+                Eim,
+            ),
+            active_count: Some(
+                0,
+            ),
+            reading_time: Some(
+                1672575474,
+            ),
+            measurement_type: Some(
+                Production,
+            ),
+            state: None,
+            wh_now: None,
+            totals: Measurements {
+                w_now: Some(
+                    48.097,
+                ),
+                wh_lifetime: Some(
+                    1513.493,
+                ),
+                varh_lead_lifetime: Some(
+                    0.024,
+                ),
+                varh_lag_lifetime: Some(
+                    16902.01,
+                ),
+                vah_lifetime: Some(
+                    23774.477,
+                ),
+                rms_current: Some(
+                    2.113,
+                ),
+                rms_voltage: Some(
+                    241.829,
+                ),
+                react_pwr: Some(
+                    458.107,
+                ),
+                apprnt_pwr: Some(
+                    510.857,
+                ),
+                pwr_factor: Some(
+                    0.13,
+                ),
+                wh_today: Some(
+                    2.0,
+                ),
+                wh_last_seven_days: Some(
+                    1520.0,
+                ),
+                vah_today: Some(
+                    5106.0,
+                ),
+                varh_lead_today: Some(
+                    0.0,
+                ),
+                varh_lag_today: Some(
+                    3865.0,
+                ),
+            },
+            lines: [
+                Measurements {
+                    w_now: Some(
+                        48.097,
+                    ),
+                    wh_lifetime: Some(
+                        1513.493,
+                    ),
+                    varh_lead_lifetime: Some(
+                        0.024,
+                    ),
+                    varh_lag_lifetime: Some(
+                        16902.01,
+                    ),
+                    vah_lifetime: Some(
+                        23774.477,
+                    ),
+                    rms_current: Some(
+                        2.113,
+                    ),
+                    rms_voltage: Some(
+                        241.829,
+                    ),
+                    react_pwr: Some(
+                        458.107,
+                    ),
+                    apprnt_pwr: Some(
+                        510.857,
+                    ),
+                    pwr_factor: Some(
+                        0.13,
+                    ),
+                    wh_today: Some(
+                        0.493,
+                    ),
+                    wh_last_seven_days: Some(
+                        1513.493,
+                    ),
+                    vah_today: Some(
+                        5006.477,
+                    ),
+                    varh_lead_today: Some(
+                        0.024,
+                    ),
+                    varh_lag_today: Some(
+                        3869.01,
+                    ),
+                },
+            ],
+        },
+    ],
+    consumption: [
+        Source {
+            kind: Some(
+                Eim,
+            ),
+            active_count: Some(
+                0,
+            ),
+            reading_time: Some(
+                1672575474,
+            ),
+            measurement_type: Some(
+                TotalConsumption,
+            ),
+            state: None,
+            wh_now: None,
+            totals: Measurements {
+                w_now: Some(
+                    46.301,
+                ),
+                wh_lifetime: Some(
+                    1371.426,
+                ),
+                varh_lead_lifetime: Some(
+                    0.205,
+                ),
+                varh_lag_lifetime: Some(
+                    16918.508,
+                ),
+                vah_lifetime: Some(
+                    2593.65,
+                ),
+                rms_current: Some(
+                    1.751,
+                ),
+                rms_voltage: Some(
+                    245.194,
+                ),
+                react_pwr: Some(
+                    -458.107,
+                ),
+                apprnt_pwr: Some(
+                    429.215,
+                ),
+                pwr_factor: Some(
+                    0.11,
+                ),
+                wh_today: Some(
+                    0.0,
+                ),
+                wh_last_seven_days: Some(
+                    1465.0,
+                ),
+                vah_today: Some(
+                    695.65,
+                ),
+                varh_lead_today: Some(
+                    0.205,
+                ),
+                varh_lag_today: Some(
+                    3875.508,
+                ),
+            },
+            lines: [
+                Measurements {
+                    w_now: Some(
+                        46.496,
+                    ),
+                    wh_lifetime: Some(
+                        1448.569,
+                    ),
+                    varh_lead_lifetime: Some(
+                        0.158,
+                    ),
+                    varh_lag_lifetime: Some(
+                        16915.44,
+                    ),
+                    vah_lifetime: Some(
+                        2562.177,
+                    ),
+                    rms_current: Some(
+                        1.862,
+                    ),
+                    rms_voltage: Some(
+                        241.825,
+                    ),
+                    react_pwr: Some(
+                        -458.107,
+                    ),
+                    apprnt_pwr: Some(
+                        450.25,
+                    ),
+                    pwr_factor: Some(
+                        0.1,
+                    ),
+                    wh_today: Some(
+                        0.0,
+                    ),
+                    wh_last_seven_days: Some(
+                        1465.0,
+                    ),
+                    vah_today: Some(
+                        664.177,
+                    ),
+                    varh_lead_today: Some(
+                        0.158,
+                    ),
+                    varh_lag_today: Some(
+                        3872.44,
+                    ),
+                },
+                Measurements {
+                    w_now: Some(
+                        -0.195,
+                    ),
+                    wh_lifetime: Some(
+                        -67.68,
+                    ),
+                    varh_lead_lifetime: Some(
+                        2.596,
+                    ),
+                    varh_lag_lifetime: Some(
+                        20.689,
+                    ),
+                    vah_lifetime: Some(
+                        31.473,
+                    ),
+                    rms_current: Some(
+                        1.994,
+                    ),
+                    rms_voltage: Some(
+                        6.062,
+                    ),
+                    react_pwr: Some(
+                        0.0,
+                    ),
+                    apprnt_pwr: Some(
+                        12.088,
+                    ),
+                    pwr_factor: Some(
+                        -0.02,
+                    ),
+                    wh_today: Some(
+                        0.0,
+                    ),
+                    wh_last_seven_days: Some(
+                        0.0,
+                    ),
+                    vah_today: Some(
+                        31.473,
+                    ),
+                    varh_lead_today: Some(
+                        2.596,
+                    ),
+                    varh_lag_today: Some(
+                        20.689,
+                    ),
+                },
+            ],
+        },
+        Source {
+            kind: Some(
+                Eim,
+            ),
+            active_count: Some(
+                0,
+            ),
+            reading_time: Some(
+                1672575474,
+            ),
+            measurement_type: Some(
+                NetConsumption,
+            ),
+            state: None,
+            wh_now: None,
+            totals: Measurements {
+                w_now: Some(
+                    -1.796,
+                ),
+                wh_lifetime: Some(
+                    0.001,
+                ),
+                varh_lead_lifetime: Some(
+                    0.181,
+                ),
+                varh_lag_lifetime: Some(
+                    16.498,
+                ),
+                vah_lifetime: Some(
+                    2593.65,
+                ),
+                rms_current: Some(
+                    0.362,
+                ),
+                rms_voltage: Some(
+                    248.559,
+                ),
+                react_pwr: Some(
+                    0.0,
+                ),
+                apprnt_pwr: Some(
+                    61.333,
+                ),
+                pwr_factor: Some(
+                    0.0,
+                ),
+                wh_today: Some(
+                    0.0,
+                ),
+                wh_last_seven_days: Some(
+                    0.0,
+                ),
+                vah_today: Some(
+                    0.0,
+                ),
+                varh_lead_today: Some(
+                    0.0,
+                ),
+                varh_lag_today: Some(
+                    0.0,
+                ),
+            },
+            lines: [
+                Measurements {
+                    w_now: Some(
+                        -1.601,
+                    ),
+                    wh_lifetime: Some(
+                        0.0,
+                    ),
+                    varh_lead_lifetime: Some(
+                        0.134,
+                    ),
+                    varh_lag_lifetime: Some(
+                        13.431,
+                    ),
+                    vah_lifetime: Some(
+                        2562.177,
+                    ),
+                    rms_current: Some(
+                        0.251,
+                    ),
+                    rms_voltage: Some(
+                        241.821,
+                    ),
+                    react_pwr: Some(
+                        0.0,
+                    ),
+                    apprnt_pwr: Some(
+                        60.583,
+                    ),
+                    pwr_factor: Some(
+                        0.0,
+                    ),
+                    wh_today: Some(
+                        0.0,
+                    ),
+                    wh_last_seven_days: Some(
+                        0.0,
+                    ),
+                    vah_today: Some(
+                        0.0,
+                    ),
+                    varh_lead_today: Some(
+                        0.0,
+                    ),
+                    varh_lag_today: Some(
+                        0.0,
+                    ),
+                },
+                Measurements {
+                    w_now: Some(
+                        -0.195,
+                    ),
+                    wh_lifetime: Some(
+                        0.001,
+                    ),
+                    varh_lead_lifetime: Some(
+                        0.047,
+                    ),
+                    varh_lag_lifetime: Some(
+                        3.068,
+                    ),
+                    vah_lifetime: Some(
+                        31.473,
+                    ),
+                    rms_current: Some(
+                        0.111,
+                    ),
+                    rms_voltage: Some(
+                        6.739,
+                    ),
+                    react_pwr: Some(
+                        -0.0,
+                    ),
+                    apprnt_pwr: Some(
+                        0.75,
+                    ),
+                    pwr_factor: Some(
+                        0.0,
+                    ),
+                    wh_today: Some(
+                        0.0,
+                    ),
+                    wh_last_seven_days: Some(
+                        0.0,
+                    ),
+                    vah_today: Some(
+                        0.0,
+                    ),
+                    varh_lead_today: Some(
+                        0.0,
+                    ),
+                    varh_lag_today: Some(
+                        0.0,
+                    ),
+                },
+            ],
+        },
+    ],
+    storage: [
+        Source {
+            kind: Some(
+                Acb,
+            ),
+            active_count: Some(
+                0,
+            ),
+            reading_time: Some(
+                0,
+            ),
+            measurement_type: None,
+            state: Some(
+                Idle,
+            ),
+            wh_now: Some(
+                0.0,
+            ),
+            totals: Measurements {
+                w_now: Some(
+                    0.0,
+                ),
+                wh_lifetime: None,
+                varh_lead_lifetime: None,
+                varh_lag_lifetime: None,
+                vah_lifetime: None,
+                rms_current: None,
+                rms_voltage: None,
+                react_pwr: None,
+                apprnt_pwr: None,
+                pwr_factor: None,
+                wh_today: None,
+                wh_last_seven_days: None,
+                vah_today: None,
+                varh_lead_today: None,
+                varh_lag_today: None,
+            },
+            lines: [],
+        },
+    ],
+}

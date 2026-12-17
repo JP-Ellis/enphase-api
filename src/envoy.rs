@@ -25,6 +25,7 @@ use crate::grid_profile::GridProfile;
 use crate::inverters::Inverters;
 use crate::limits::Limits;
 use crate::system::System;
+use crate::telemetry::Telemetry;
 
 /// Path of the endpoint that turns a JWT into a session.
 const CHECK_JWT_PATH: &str = "/auth/check_jwt";
@@ -145,6 +146,12 @@ impl Envoy {
     #[inline]
     pub fn system(&self) -> System {
         System::new(self.clone())
+    }
+
+    /// Access production and energy endpoints.
+    #[inline]
+    pub fn telemetry(&self) -> Telemetry {
+        Telemetry::new(self.clone())
     }
 
     /// Access inverter endpoints.

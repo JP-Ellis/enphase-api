@@ -1,0 +1,5 @@
+{
+  "name": "v1-production",
+  "status_code": 200,
+  "body": "{\"wattHoursToday\":21674,\"wattHoursSevenDays\":719543,\"wattHoursLifetime\":1608587,\"wattsNow\":227}\n"
+}

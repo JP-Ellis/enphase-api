@@ -172,6 +172,7 @@ fn handles_are_send_sync() {
     }
     assert_traits::<Envoy>();
     assert_traits::<System>();
+    assert_traits::<crate::telemetry::Telemetry>();
     assert_traits::<Inverters>();
     assert_traits::<Limits>();
     assert_traits::<GridProfile>();
@@ -202,6 +203,11 @@ fn futures_are_send() {
     assert_send(envoy.system().cloud_reporting());
     assert_send(envoy.system().tariff());
     assert_send(envoy.system().set_tariff(&crate::system::Tariff::default()));
+    assert_send(envoy.telemetry().production());
+    assert_send(envoy.telemetry().production_v1());
+    assert_send(envoy.telemetry().inverter_output());
+    assert_send(envoy.telemetry().energy());
+    assert_send(envoy.telemetry().device_data());
     assert_send(envoy.inverters().list());
     assert_send(envoy.inverters().power(eid));
     assert_send(envoy.inverters().set_power(eid, PowerState::Off));

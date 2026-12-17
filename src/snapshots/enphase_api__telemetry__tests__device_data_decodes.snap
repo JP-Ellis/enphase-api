@@ -1,0 +1,194 @@
+---
+source: src/telemetry.rs
+expression: decoded
+---
+{
+    "553648384": DeviceData {
+        dev_name: Some(
+            "pcu",
+        ),
+        sn: Some(
+            "121212121201",
+        ),
+        active: Some(
+            true,
+        ),
+        mod_gone: Some(
+            false,
+        ),
+        channels: [
+            Channel {
+                chan_eid: Some(
+                    1627390225,
+                ),
+                created: Some(
+                    1702000000,
+                ),
+                watt_hours: Some(
+                    WattHours {
+                        today: Some(
+                            1520,
+                        ),
+                        yesterday: Some(
+                            2310,
+                        ),
+                        week: Some(
+                            14200,
+                        ),
+                    },
+                ),
+                watts: Some(
+                    Watts {
+                        now: Some(
+                            215,
+                        ),
+                        now_used: Some(
+                            0,
+                        ),
+                        max: Some(
+                            298,
+                        ),
+                    },
+                ),
+                last_reading: Some(
+                    LastReading {
+                        eid: Some(
+                            1627390225,
+                        ),
+                        end_date: Some(
+                            1702000300,
+                        ),
+                        duration: Some(
+                            300,
+                        ),
+                        joules_produced: Some(
+                            64500,
+                        ),
+                        joules_used: Some(
+                            0,
+                        ),
+                        ac_voltage_mv: Some(
+                            241000,
+                        ),
+                        ac_current_ma: Some(
+                            890,
+                        ),
+                        ac_frequency_mhz: Some(
+                            50010,
+                        ),
+                        dc_voltage_mv: Some(
+                            35100,
+                        ),
+                        dc_current_ma: Some(
+                            6200,
+                        ),
+                        channel_temp: Some(
+                            34,
+                        ),
+                        pwr_conv_err_secs: Some(
+                            0,
+                        ),
+                        pwr_conv_max_err_cycles: Some(
+                            0,
+                        ),
+                        rssi: Some(
+                            120,
+                        ),
+                        issi: Some(
+                            110,
+                        ),
+                    },
+                ),
+                lifetime: Some(
+                    Lifetime {
+                        created_time: Some(
+                            1680000000,
+                        ),
+                        duration: Some(
+                            22000000,
+                        ),
+                        joules_produced: Some(
+                            5400000000,
+                        ),
+                    },
+                ),
+            },
+        ],
+    },
+    "704643328": DeviceData {
+        dev_name: Some(
+            "eim",
+        ),
+        sn: Some(
+            "121212121212EIM1",
+        ),
+        active: Some(
+            true,
+        ),
+        mod_gone: Some(
+            true,
+        ),
+        channels: [
+            Channel {
+                chan_eid: Some(
+                    1023410688,
+                ),
+                created: Some(
+                    1680000000,
+                ),
+                watt_hours: Some(
+                    WattHours {
+                        today: Some(
+                            0,
+                        ),
+                        yesterday: Some(
+                            0,
+                        ),
+                        week: Some(
+                            0,
+                        ),
+                    },
+                ),
+                watts: Some(
+                    Watts {
+                        now: Some(
+                            0,
+                        ),
+                        now_used: Some(
+                            0,
+                        ),
+                        max: Some(
+                            0,
+                        ),
+                    },
+                ),
+                last_reading: Some(
+                    LastReading {
+                        eid: None,
+                        end_date: None,
+                        duration: None,
+                        joules_produced: None,
+                        joules_used: None,
+                        ac_voltage_mv: None,
+                        ac_current_ma: None,
+                        ac_frequency_mhz: None,
+                        dc_voltage_mv: None,
+                        dc_current_ma: None,
+                        channel_temp: None,
+                        pwr_conv_err_secs: None,
+                        pwr_conv_max_err_cycles: None,
+                        rssi: None,
+                        issi: None,
+                    },
+                ),
+                lifetime: Some(
+                    Lifetime {
+                        created_time: None,
+                        duration: None,
+                        joules_produced: None,
+                    },
+                ),
+            },
+        ],
+    },
+}

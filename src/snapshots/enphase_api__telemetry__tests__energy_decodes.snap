@@ -1,0 +1,78 @@
+---
+source: src/telemetry.rs
+expression: decoded
+---
+Energy {
+    production: Some(
+        EnergyProduction {
+            pcu: Some(
+                EnergyTotals {
+                    watt_hours_today: Some(
+                        13251,
+                    ),
+                    watt_hours_seven_days: Some(
+                        91306,
+                    ),
+                    watt_hours_lifetime: Some(
+                        8250671,
+                    ),
+                    watts_now: Some(
+                        596,
+                    ),
+                },
+            ),
+            rgm: Some(
+                EnergyTotals {
+                    watt_hours_today: Some(
+                        0,
+                    ),
+                    watt_hours_seven_days: Some(
+                        0,
+                    ),
+                    watt_hours_lifetime: Some(
+                        0,
+                    ),
+                    watts_now: Some(
+                        0,
+                    ),
+                },
+            ),
+            eim: Some(
+                EnergyTotals {
+                    watt_hours_today: Some(
+                        0,
+                    ),
+                    watt_hours_seven_days: Some(
+                        0,
+                    ),
+                    watt_hours_lifetime: Some(
+                        0,
+                    ),
+                    watts_now: Some(
+                        0,
+                    ),
+                },
+            ),
+        },
+    ),
+    consumption: Some(
+        EnergyConsumption {
+            eim: Some(
+                EnergyTotals {
+                    watt_hours_today: Some(
+                        0,
+                    ),
+                    watt_hours_seven_days: Some(
+                        0,
+                    ),
+                    watt_hours_lifetime: Some(
+                        0,
+                    ),
+                    watts_now: Some(
+                        0,
+                    ),
+                },
+            ),
+        },
+    ),
+}

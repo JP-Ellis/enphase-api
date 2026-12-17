@@ -1,0 +1,5 @@
+{
+  "name": "v1-production-inverters",
+  "status_code": 200,
+  "body": "[{\"serialNumber\":\"123456789011\",\"lastReportDate\":1685910322,\"devType\":1,\"lastReportWatts\":0,\"maxReportWatts\":367},{\"serialNumber\":\"123456789012\",\"lastReportDate\":1685910360,\"devType\":1,\"lastReportWatts\":0,\"maxReportWatts\":367}]"
+}

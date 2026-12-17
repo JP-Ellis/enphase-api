@@ -1,0 +1,40 @@
+---
+source: src/telemetry.rs
+expression: decoded
+---
+[
+    InverterOutput {
+        serial_number: Some(
+            "123456789011",
+        ),
+        last_report_date: Some(
+            1685910322,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            0,
+        ),
+        max_report_watts: Some(
+            367,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "123456789012",
+        ),
+        last_report_date: Some(
+            1685910360,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            0,
+        ),
+        max_report_watts: Some(
+            367,
+        ),
+    },
+]

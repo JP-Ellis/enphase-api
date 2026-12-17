@@ -1,0 +1,18 @@
+---
+source: src/telemetry.rs
+expression: decoded
+---
+EnergyTotals {
+    watt_hours_today: Some(
+        21674,
+    ),
+    watt_hours_seven_days: Some(
+        719543,
+    ),
+    watt_hours_lifetime: Some(
+        1608587,
+    ),
+    watts_now: Some(
+        227,
+    ),
+}

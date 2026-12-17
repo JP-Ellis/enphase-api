@@ -61,6 +61,7 @@ pub mod inverters;
 pub mod limits;
 mod open_enum;
 pub mod system;
+pub mod telemetry;
 pub mod types;
 
 pub use auth::Token;
