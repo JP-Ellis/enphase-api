@@ -1,0 +1,6 @@
+{
+  "name": "mod-devlist",
+  "status_code": 200,
+  "headers": ["HTTP/1.1 200 OK\r", "Content-Type: application/json\r", "\r"],
+  "body": "{\"devlist\":[{\"id\":{\"devtype\":\"pcu\",\"serialnum\":\"482212345678\",\"ctrl_eid\":553648384}},{\"id\":{\"devtype\":\"meter\",\"serialnum\":\"122212345678EIM1\",\"ctrl_eid\":704643328}}]}"
+}

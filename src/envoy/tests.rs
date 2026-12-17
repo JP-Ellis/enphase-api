@@ -19,6 +19,11 @@ use super::*;
 use crate::auth::test_support::jwt;
 use crate::auth::{Token, TokenProvider, TokenStore};
 use crate::error::{Error, Result};
+use crate::grid_profile::GridProfile;
+use crate::inverters::Inverters;
+use crate::limits::{ExportLimit, Limits};
+use crate::system::System;
+use crate::types::{DeviceEid, PowerState};
 
 /// Lifetime of a token that is not near expiry.
 const LONG: Duration = Duration::from_hours(24);
@@ -108,6 +113,10 @@ fn handles_are_send_sync() {
     {
     }
     assert_traits::<Envoy>();
+    assert_traits::<System>();
+    assert_traits::<Inverters>();
+    assert_traits::<Limits>();
+    assert_traits::<GridProfile>();
     assert_send::<EnvoyBuilder>();
 }
 
@@ -125,6 +134,18 @@ fn futures_are_send() {
     assert_send(envoy.send_json::<_, serde_json::Value>(Method::PUT, "/x", &()));
     assert_send(envoy.send_text(Method::PUT, "/x", &()));
     assert_send(envoy.check_token(&tok));
+    let eid = DeviceEid::from(1);
+    assert_send(envoy.system().inventory());
+    assert_send(envoy.inverters().list());
+    assert_send(envoy.inverters().power(eid));
+    assert_send(envoy.inverters().set_power(eid, PowerState::Off));
+    assert_send(envoy.inverters().all_power());
+    assert_send(envoy.inverters().set_all_power(PowerState::Off));
+    assert_send(envoy.limits().export_limit());
+    assert_send(envoy.limits().set_export_limit(&ExportLimit::export(0.0)));
+    assert_send(envoy.grid_profile().list());
+    assert_send(envoy.grid_profile().select("p"));
+    assert_send(envoy.grid_profile().upload(Vec::new()));
 }
 
 #[rstest]

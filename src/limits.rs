@@ -1,0 +1,412 @@
+//! Grid export limiting.
+
+use reqwest::Method;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use crate::envoy::{Body, Envoy, PathSpec, RequestSpec};
+use crate::error::Result;
+
+/// Path of the dynamic power export limit (DPEL) settings.
+const DPEL_PATH: &str = "/ivp/ss/dpel";
+/// Slew rate in watts per second used by [`ExportLimit::export`] and [`ExportLimit::production`].
+const DEFAULT_SLEW_RATE: f64 = 100.0;
+
+// MARK: Accessor
+
+/// Limit endpoints, created by [`Envoy::limits`].
+#[derive(Clone, Debug)]
+#[must_use]
+pub struct Limits {
+    /// Gateway the requests go to.
+    envoy: Envoy,
+}
+
+impl Limits {
+    /// Create an accessor that sends its requests through `envoy`.
+    pub(crate) const fn new(envoy: Envoy) -> Self {
+        Self { envoy }
+    }
+
+    /// Read the export limit (`GET /ivp/ss/dpel`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Status`](crate::Error::Status) for a non-success
+    /// status, [`Error::Decode`](crate::Error::Decode) if the body is not an
+    /// export limit, and a transport or authentication error if the request
+    /// cannot be made.
+    #[inline]
+    pub async fn export_limit(&self) -> Result<ExportLimit> {
+        self.envoy
+            .execute_json(RequestSpec::new(Method::GET, PathSpec::Raw(DPEL_PATH)))
+            .await
+    }
+
+    /// Write the export limit (`POST /ivp/ss/dpel`).
+    ///
+    /// Needs an installer token and consumption CTs. The gateway applies the
+    /// change after about a minute.
+    ///
+    /// # Arguments
+    ///
+    /// * `limit` - Settings to apply, typically from [`ExportLimit::export`] or
+    ///   a value read with [`Limits::export_limit`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidInput`](crate::Error::InvalidInput) if the body
+    /// cannot be built, [`Error::Status`](crate::Error::Status) for a
+    /// non-success status, and a transport or authentication error if the
+    /// request cannot be made.
+    #[inline]
+    pub async fn set_export_limit(&self, limit: &ExportLimit) -> Result<()> {
+        let spec = RequestSpec {
+            body: Body::json(limit)?,
+            ..RequestSpec::new(Method::POST, PathSpec::Raw(DPEL_PATH))
+        };
+        self.envoy.execute(spec).await.map(drop)
+    }
+}
+
+// MARK: Models
+
+/// What an enabled [`ExportLimit`] caps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum LimitMode {
+    /// Power fed back to the grid.
+    Export,
+    /// Total inverter production.
+    Production,
+}
+
+/// The dynamic power export limit (DPEL) settings.
+///
+/// Wraps the `dynamic_pel_settings` envelope the gateway reads and writes.
+/// Fields this crate does not know are kept, so a value read from the gateway
+/// can be modified and written back without losing them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExportLimit {
+    /// The settings proper.
+    dynamic_pel_settings: Settings,
+    /// Settings file name.
+    #[serde(default = "default_filename")]
+    filename: String,
+    /// Settings file version.
+    #[serde(default = "default_version")]
+    version: String,
+    /// Envelope fields this crate does not know.
+    #[serde(flatten)]
+    extra: Map<String, Value>,
+}
+
+/// The `dynamic_pel_settings` object.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct Settings {
+    /// Whether limiting is on.
+    #[serde(default)]
+    enable: bool,
+    /// Whether the limit caps export (`true`) or production (`false`).
+    #[serde(default)]
+    export_limit: bool,
+    /// The limit in watts.
+    #[serde(
+        rename = "limit_value_W",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    limit_value_w: Option<f64>,
+    /// Ramp rate in watts per second.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    slew_rate: Option<f64>,
+    /// Whether the limit follows the meters.
+    #[serde(default)]
+    enable_dynamic_limiting: bool,
+    /// Settings this crate does not know.
+    #[serde(flatten)]
+    extra: Map<String, Value>,
+}
+
+/// Settings file name for a constructed [`ExportLimit`].
+fn default_filename() -> String {
+    "site_settings".to_owned()
+}
+
+/// Settings file version for a constructed [`ExportLimit`].
+fn default_version() -> String {
+    "00.00.01".to_owned()
+}
+
+impl ExportLimit {
+    /// An enabled limit of `limit_w` watts on power exported to the grid.
+    ///
+    /// `0.0` keeps all production on site.
+    #[inline]
+    #[must_use]
+    pub fn export(limit_w: f64) -> Self {
+        Self::new(limit_w, true)
+    }
+
+    /// An enabled limit of `limit_w` watts on total production.
+    #[inline]
+    #[must_use]
+    pub fn production(limit_w: f64) -> Self {
+        Self::new(limit_w, false)
+    }
+
+    /// An enabled limit with the default slew rate and no dynamic limiting.
+    fn new(limit_w: f64, export: bool) -> Self {
+        Self {
+            dynamic_pel_settings: Settings {
+                enable: true,
+                export_limit: export,
+                limit_value_w: Some(limit_w),
+                slew_rate: Some(DEFAULT_SLEW_RATE),
+                enable_dynamic_limiting: false,
+                extra: Map::new(),
+            },
+            filename: default_filename(),
+            version: default_version(),
+            extra: Map::new(),
+        }
+    }
+
+    /// Set the ramp rate in watts per second. Defaults to `100.0`.
+    #[inline]
+    #[must_use]
+    pub const fn with_slew_rate(mut self, slew_rate: f64) -> Self {
+        self.dynamic_pel_settings.slew_rate = Some(slew_rate);
+        self
+    }
+
+    /// Set whether the limit follows the meters. Defaults to `false`.
+    #[inline]
+    #[must_use]
+    pub const fn with_dynamic_limiting(mut self, enabled: bool) -> Self {
+        self.dynamic_pel_settings.enable_dynamic_limiting = enabled;
+        self
+    }
+
+    /// Turn the limit off, keeping its value and slew rate.
+    #[inline]
+    #[must_use]
+    pub const fn disabled(mut self) -> Self {
+        self.dynamic_pel_settings.enable = false;
+        self
+    }
+
+    /// Whether the limit is in force.
+    #[inline]
+    #[must_use]
+    pub const fn is_enabled(&self) -> bool {
+        self.dynamic_pel_settings.enable
+    }
+
+    /// What the limit caps.
+    #[inline]
+    #[must_use]
+    pub const fn mode(&self) -> LimitMode {
+        if self.dynamic_pel_settings.export_limit {
+            LimitMode::Export
+        } else {
+            LimitMode::Production
+        }
+    }
+
+    /// The limit in watts, if the gateway reported one.
+    #[inline]
+    #[must_use]
+    pub const fn limit_w(&self) -> Option<f64> {
+        self.dynamic_pel_settings.limit_value_w
+    }
+
+    /// The ramp rate in watts per second, if the gateway reported one.
+    #[inline]
+    #[must_use]
+    pub const fn slew_rate(&self) -> Option<f64> {
+        self.dynamic_pel_settings.slew_rate
+    }
+}
+
+// MARK: Tests
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+    use reqwest::StatusCode;
+    use rstest::rstest;
+    use serde_json::{Value, json};
+    use wiremock::matchers::{body_string, header, method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::{ExportLimit, LimitMode};
+    use crate::envoy::test_support::{fixture_response, mount_get, test_envoy};
+
+    async fn mount_post(server: &MockServer) {
+        Mock::given(method("POST"))
+            .and(path("/ivp/ss/dpel"))
+            .respond_with(fixture_response("envoy", "dpel-set"))
+            .mount(server)
+            .await;
+    }
+
+    async fn posted_body(server: &MockServer) -> Value {
+        let requests = server.received_requests().await.expect("recording is on");
+        let post = requests
+            .iter()
+            .find(|request| request.method == wiremock::http::Method::POST)
+            .expect("a POST was sent");
+        serde_json::from_slice(&post.body).expect("body is JSON")
+    }
+
+    #[tokio::test]
+    async fn export_limit_reads_fixture() {
+        let server = MockServer::start().await;
+        mount_get(
+            &server,
+            "/ivp/ss/dpel",
+            fixture_response("envoy", "dpel-get"),
+        )
+        .await;
+
+        let limit = test_envoy(&server)
+            .limits()
+            .export_limit()
+            .await
+            .expect("export_limit decodes");
+
+        assert_eq!(
+            (
+                limit.is_enabled(),
+                limit.mode(),
+                limit.limit_w(),
+                limit.slew_rate()
+            ),
+            (true, LimitMode::Export, Some(0.0_f64), Some(100.0_f64))
+        );
+    }
+
+    #[rstest]
+    #[case::zero(0.0_f64, r#"{"dynamic_pel_settings":{"enable":true,"export_limit":true,"limit_value_W":0.0,"slew_rate":100.0,"enable_dynamic_limiting":false},"filename":"site_settings","version":"00.00.01"}"#)]
+    #[case::production(5_000.0_f64, r#"{"dynamic_pel_settings":{"enable":true,"export_limit":false,"limit_value_W":5000.0,"slew_rate":100.0,"enable_dynamic_limiting":false},"filename":"site_settings","version":"00.00.01"}"#)]
+    #[tokio::test]
+    async fn set_export_limit_sends_envelope(#[case] watts: f64, #[case] body: &str) {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/ivp/ss/dpel"))
+            .and(header("Content-Type", "application/json"))
+            .and(body_string(body))
+            .respond_with(fixture_response("envoy", "dpel-set"))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let limit = if body.contains(r#""export_limit":true"#) {
+            ExportLimit::export(watts)
+        } else {
+            ExportLimit::production(watts)
+        };
+
+        test_envoy(&server)
+            .limits()
+            .set_export_limit(&limit)
+            .await
+            .expect("set_export_limit succeeds");
+    }
+
+    #[tokio::test]
+    async fn export_limit_round_trip_keeps_unknown_fields() {
+        let server = MockServer::start().await;
+        mount_get(
+            &server,
+            "/ivp/ss/dpel",
+            ResponseTemplate::new(200).set_body_json(json!({
+                "dynamic_pel_settings": {
+                    "enable": true,
+                    "export_limit": true,
+                    "limit_value_W": 3_500.0_f64,
+                    "slew_rate": 900.0_f64,
+                    "enable_dynamic_limiting": false,
+                    "future_field": 7_i32
+                },
+                "filename": "site_settings",
+                "version": "00.00.01"
+            })),
+        )
+        .await;
+        mount_post(&server).await;
+        let limits = test_envoy(&server).limits();
+
+        let current = limits.export_limit().await.expect("export_limit decodes");
+        limits
+            .set_export_limit(&current.disabled())
+            .await
+            .expect("set_export_limit succeeds");
+
+        let sent = posted_body(&server).await;
+        let settings = sent.get("dynamic_pel_settings").expect("envelope");
+        assert_eq!(
+            (
+                settings.get("enable"),
+                settings.get("limit_value_W"),
+                settings.get("slew_rate"),
+                settings.get("future_field"),
+            ),
+            (
+                Some(&json!(false)),
+                Some(&json!(3_500.0_f64)),
+                Some(&json!(900.0_f64)),
+                Some(&json!(7_i32)),
+            )
+        );
+    }
+
+    #[rstest]
+    #[case::export(true, LimitMode::Export)]
+    #[case::production(false, LimitMode::Production)]
+    fn export_limit_mode(#[case] export_limit: bool, #[case] expected: LimitMode) {
+        let limit: ExportLimit = serde_json::from_value(json!({
+            "dynamic_pel_settings": {"enable": true, "export_limit": export_limit}
+        }))
+        .expect("limit decodes");
+
+        assert_eq!(limit.mode(), expected);
+    }
+
+    #[test]
+    fn builders_set_slew_rate_and_dynamic_limiting() {
+        let limit = ExportLimit::export(1000.0)
+            .with_slew_rate(250.0)
+            .with_dynamic_limiting(true);
+        let value = serde_json::to_value(&limit).expect("serializes");
+
+        let settings = value.get("dynamic_pel_settings").expect("envelope");
+        assert_eq!(
+            (
+                settings.get("slew_rate"),
+                settings.get("enable_dynamic_limiting")
+            ),
+            (Some(&json!(250.0_f64)), Some(&json!(true)))
+        );
+    }
+
+    #[tokio::test]
+    async fn set_export_limit_server_error_is_status_error() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/ivp/ss/dpel"))
+            .respond_with(ResponseTemplate::new(500))
+            .mount(&server)
+            .await;
+
+        let result = test_envoy(&server)
+            .limits()
+            .set_export_limit(&ExportLimit::export(0.0))
+            .await;
+
+        assert_eq!(
+            result.expect_err("500 is an error").status(),
+            Some(StatusCode::INTERNAL_SERVER_ERROR)
+        );
+    }
+}
