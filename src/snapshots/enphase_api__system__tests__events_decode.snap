@@ -1,0 +1,21 @@
+---
+source: src/system.rs
+expression: decoded
+---
+DataTable {
+    total_records: Some(
+        500,
+    ),
+    display_records: Some(
+        500,
+    ),
+    rows: [
+        [
+            String("16326"),
+            String("Microinverter failed to report: Set"),
+            String("123456789111"),
+            String("pcu "),
+            String("Sat Jun 03, 2023 09:30 PM BST"),
+        ],
+    ],
+}

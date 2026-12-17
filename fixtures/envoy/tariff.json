@@ -1,0 +1,5 @@
+{
+  "name": "tariff",
+  "status_code": 200,
+  "body": "{\"tariff\":{\"currency\":{\"code\":\"GBP\"},\"logger\":\"mylogger\",\"storage_settings\":{\"mode\":\"self-consumption\",\"operation_mode_sub_type\":\"\",\"reserved_soc\":0.0,\"very_low_soc\":5,\"charge_from_grid\":false},\"single_rate\":{\"rate\":0.3279,\"sell\":0.12},\"seasons\":[],\"seasons_sell\":[]},\"schedule\":{\"source\":\"Tariff\",\"date\":\"2023-04-11 10:14:21 UTC\",\"version\":\"00.00.02\",\"reserved_soc\":0.0,\"operation_mode_sub_type\":\"\",\"very_low_soc\":5,\"charge_from_grid\":false}}"
+}

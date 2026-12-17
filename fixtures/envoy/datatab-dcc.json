@@ -1,0 +1,5 @@
+{
+  "name": "datatab-dcc",
+  "status_code": 200,
+  "body": "{\"sEcho\":0,\"iTotalRecords\":14,\"iTotalDisplayRecords\":14,\"aaData\":[[\"<input type=\\\"checkbox\\\" value=\\\"553648384\\\" name=\\\"selectDev\\\">\",\"<a href=\\\"/admin/lib/admin_dcc_display?locale=en&amp;eid=1627390225\\\">123456789101</a>\",\"800-01714-r02\",\"None<br>\",\"OK<br>\",\"Mon Jun 19, 2023 05:50 PM BST\"],[\"<input type=\\\"checkbox\\\" value=\\\"553648640\\\" name=\\\"selectDev\\\">\",\"<a href=\\\"/admin/lib/admin_dcc_display?locale=en&amp;eid=1627390481\\\">123456789102</a>\",\"800-01714-r02\",\"None<br>\",\"OK<br>\",\"Mon Jun 19, 2023 05:50 PM BST\"]]}"
+}

@@ -1,0 +1,234 @@
+---
+source: src/system.rs
+expression: decoded
+---
+Home {
+    software_build_epoch: Some(
+        1642480978,
+    ),
+    is_nonvoy: Some(
+        false,
+    ),
+    db_size: Some(
+        6168576,
+    ),
+    db_percent_full: Some(
+        "  1.63",
+    ),
+    timezone: Some(
+        "Europe/London",
+    ),
+    current_date: Some(
+        "06/04/2023",
+    ),
+    current_time: Some(
+        "14:13",
+    ),
+    network: Some(
+        NetworkSummary {
+            web_comm: Some(
+                true,
+            ),
+            ever_reported_to_enlighten: Some(
+                true,
+            ),
+            last_enlighten_report_time: Some(
+                1685883908,
+            ),
+            primary_interface: Some(
+                "wlan0",
+            ),
+            interfaces: [
+                NetworkInterface {
+                    kind: Some(
+                        "ethernet",
+                    ),
+                    interface: Some(
+                        "eth0",
+                    ),
+                    mac: Some(
+                        "00:11:22:33:44:55",
+                    ),
+                    dhcp: Some(
+                        true,
+                    ),
+                    ip: Some(
+                        "169.254.120.1",
+                    ),
+                    signal_strength: Some(
+                        0,
+                    ),
+                    signal_strength_max: Some(
+                        1,
+                    ),
+                    carrier: Some(
+                        false,
+                    ),
+                    supported: None,
+                    present: None,
+                    configured: None,
+                    status: None,
+                },
+                NetworkInterface {
+                    kind: Some(
+                        "wifi",
+                    ),
+                    interface: Some(
+                        "wlan0",
+                    ),
+                    mac: Some(
+                        "66:77:88:99:AA:BB",
+                    ),
+                    dhcp: Some(
+                        true,
+                    ),
+                    ip: Some(
+                        "192.168.0.100",
+                    ),
+                    signal_strength: Some(
+                        2,
+                    ),
+                    signal_strength_max: Some(
+                        5,
+                    ),
+                    carrier: Some(
+                        true,
+                    ),
+                    supported: Some(
+                        true,
+                    ),
+                    present: Some(
+                        true,
+                    ),
+                    configured: Some(
+                        true,
+                    ),
+                    status: Some(
+                        "connected",
+                    ),
+                },
+            ],
+        },
+    ),
+    tariff: Some(
+        "single_rate",
+    ),
+    comm: Some(
+        CommSummary {
+            num: Some(
+                14,
+            ),
+            level: Some(
+                5,
+            ),
+            pcu: Some(
+                CommStatus {
+                    num: Some(
+                        14,
+                    ),
+                    level: Some(
+                        5,
+                    ),
+                    level_24g: None,
+                    level_subg: None,
+                },
+            ),
+            acb: Some(
+                CommStatus {
+                    num: Some(
+                        0,
+                    ),
+                    level: Some(
+                        0,
+                    ),
+                    level_24g: None,
+                    level_subg: None,
+                },
+            ),
+            nsrb: Some(
+                CommStatus {
+                    num: Some(
+                        0,
+                    ),
+                    level: Some(
+                        0,
+                    ),
+                    level_24g: None,
+                    level_subg: None,
+                },
+            ),
+            esub: Some(
+                CommStatus {
+                    num: Some(
+                        0,
+                    ),
+                    level: Some(
+                        0,
+                    ),
+                    level_24g: None,
+                    level_subg: None,
+                },
+            ),
+            encharge: [
+                CommStatus {
+                    num: Some(
+                        0,
+                    ),
+                    level: Some(
+                        0,
+                    ),
+                    level_24g: Some(
+                        0,
+                    ),
+                    level_subg: Some(
+                        0,
+                    ),
+                },
+            ],
+        },
+    ),
+    alerts: [],
+    update_status: Some(
+        "satisfied",
+    ),
+    wireless_connection: [
+        WirelessConnection {
+            signal_strength: Some(
+                0,
+            ),
+            signal_strength_max: Some(
+                0,
+            ),
+            kind: Some(
+                "zigbee",
+            ),
+            connected: Some(
+                false,
+            ),
+        },
+        WirelessConnection {
+            signal_strength: Some(
+                0,
+            ),
+            signal_strength_max: Some(
+                0,
+            ),
+            kind: Some(
+                "subghz",
+            ),
+            connected: Some(
+                false,
+            ),
+        },
+    ],
+    enpower: Some(
+        Enpower {
+            connected: Some(
+                false,
+            ),
+            grid_status: Some(
+                "closed",
+            ),
+        },
+    ),
+}
