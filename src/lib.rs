@@ -138,6 +138,7 @@ mod tests {
     #[case::meters_live_stream(parses_empty_object::<crate::meters::LiveStream>)]
     #[case::meters_stream_frame(parses_empty_object::<crate::meters::StreamFrame>)]
     #[case::meters_phases(parses_empty_object::<crate::meters::Phases>)]
+    #[case::meters_phase_sample(parses_empty_object::<crate::meters::PhaseSample>)]
     #[case::inverters_device_status(parses_empty_object::<crate::inverters::DeviceStatus>)]
     #[case::inverters_status_counters(parses_empty_object::<crate::inverters::StatusCounters>)]
     #[case::inverters_device_counters(parses_empty_object::<crate::inverters::DeviceCounters>)]

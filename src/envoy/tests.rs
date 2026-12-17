@@ -867,3 +867,50 @@ fn token_store_requires_provider() {
 
     assert!(matches!(result, Err(Error::InvalidInput(_))), "{result:?}");
 }
+
+#[tokio::test]
+async fn default_client_keeps_a_slow_stream_open() {
+    use futures_util::StreamExt as _;
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+    let idle = Duration::from_millis(300);
+    let frame = include_str!("../../fixtures/envoy/stream-meter.txt")
+        .split("\n\n")
+        .next()
+        .expect("fixture has a frame");
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("listener binds");
+    let addr = listener.local_addr().expect("listener has an address");
+    let body = format!("{frame}\n\n");
+    tokio::spawn(async move {
+        let (mut socket, _peer) = listener.accept().await.expect("client connects");
+        let mut request = [0_u8; 1024];
+        let _read = socket.read(&mut request).await.expect("request arrives");
+        let head =
+            "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n";
+        socket.write_all(head.as_bytes()).await.expect("head sent");
+        // Five frames 150 ms apart outlast `idle` in total but never go silent for it.
+        for _ in 0..5_u8 {
+            socket.write_all(body.as_bytes()).await.expect("frame sent");
+            tokio::time::sleep(idle / 2).await;
+        }
+    });
+    let url = Url::parse(&format!("http://{addr}")).expect("valid url");
+    let envoy = Envoy::builder()
+        .base_url(url)
+        .http_client(super::builder::default_client(idle).expect("client builds"))
+        .build()
+        .expect("envoy builds");
+
+    let items: Vec<_> = envoy
+        .meters()
+        .stream()
+        .await
+        .expect("stream opens")
+        .collect()
+        .await;
+
+    assert_eq!(items.len(), 5);
+    assert!(items.iter().all(Result::is_ok), "{items:?}");
+}

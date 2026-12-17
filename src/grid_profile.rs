@@ -311,6 +311,7 @@ impl DetailsQuery {
 
 /// A profile's settings, from [`GridProfile::details`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "WireProfileDetails")]
 #[non_exhaustive]
 pub struct ProfileDetails {
     /// Profile id.
@@ -320,6 +321,39 @@ pub struct ProfileDetails {
     /// Settings keyed by language code, such as `en`.
     #[serde(flatten)]
     pub languages: BTreeMap<String, DetailsLanguage>,
+}
+
+/// [`ProfileDetails`] as sent, before non-object keys are dropped.
+#[derive(Deserialize)]
+struct WireProfileDetails {
+    /// Profile id.
+    profile_id: Option<String>,
+    /// Why the gateway could not read the profile.
+    error: Option<String>,
+    /// Every other top-level key.
+    #[serde(flatten)]
+    rest: BTreeMap<String, serde_json::Value>,
+}
+
+impl TryFrom<WireProfileDetails> for ProfileDetails {
+    type Error = serde_json::Error;
+
+    /// Keep the object-valued keys as languages; a firmware's scalar
+    /// metadata keys are not languages.
+    #[inline]
+    fn try_from(wire: WireProfileDetails) -> core::result::Result<Self, Self::Error> {
+        let languages = wire
+            .rest
+            .into_iter()
+            .filter(|(_key, value)| value.is_object())
+            .map(|(key, value)| Ok((key, serde_json::from_value(value)?)))
+            .collect::<core::result::Result<_, Self::Error>>()?;
+        Ok(Self {
+            profile_id: wire.profile_id,
+            error: wire.error,
+            languages,
+        })
+    }
 }
 
 /// A profile's settings in one language, in [`ProfileDetails`].
@@ -450,6 +484,7 @@ mod tests {
     use pretty_assertions::assert_eq;
     use reqwest::StatusCode;
     use rstest::rstest;
+    use serde_json::json;
     use wiremock::matchers::{body_string, body_string_contains, header, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -658,6 +693,30 @@ mod tests {
         let requests = server.received_requests().await.expect("recording is on");
         let sent: Vec<_> = requests.iter().map(|request| request.url.query()).collect();
         assert_eq!(sent, [expected]);
+    }
+
+    #[tokio::test]
+    async fn details_skip_non_language_keys() {
+        let server = MockServer::start().await;
+        mount_get(
+            &server,
+            "/installer/agf/details.json",
+            ResponseTemplate::new(200).set_body_json(json!({
+                "profile_id": "IEEE1547",
+                "schema_version": 2_u8,
+                "en": {"groups": {}},
+            })),
+        )
+        .await;
+
+        let details = test_envoy(&server)
+            .grid_profile()
+            .details(&DetailsQuery::default())
+            .await
+            .expect("details decode");
+
+        let languages: Vec<_> = details.languages.keys().collect();
+        assert_eq!(languages, ["en"]);
     }
 
     #[tokio::test]

@@ -212,6 +212,30 @@ sanitize_serials() {
   fi
 }
 
+# Sanitize account details in content
+#
+# Redacts the Enlighten session id and the account's identity fields, and
+# replaces the account email wherever it appears.
+#
+# Usage:
+#   sanitize_account <content>
+#
+# Arguments:
+#   $1 - The content to sanitize
+#
+sanitize_account() {
+  local content="$1"
+  local email
+  email=$(printf '%s' "${ENTREZ_USERNAME:-}" | sed -E 's/[][\.*^$/+?(){}|]/\\&/g')
+  content=$(echo "$content" |
+    sed -E 's/"(session_id|user_name|email|first_name|last_name|company)"[[:space:]]*:[[:space:]]*"[^"]*"/"\1":"redacted"/g' |
+    sed -E 's/"(user_id|system_id|company_id)"[[:space:]]*:[[:space:]]*[0-9]+/"\1":0/g')
+  if [[ -n $email ]]; then
+    content=$(echo "$content" | sed -E "s/$email/user@example.com/g")
+  fi
+  echo "$content"
+}
+
 ################################################################################
 ## HTTP Utilities
 ################################################################################
@@ -223,12 +247,14 @@ sanitize_serials() {
 # from the curl output files.
 #
 # Usage:
-#   save_fixture <category> <name> <output_prefix>
+#   save_fixture <category> <name> <output_prefix> [allow-failure]
 #
 # Arguments:
-#   $1 - Category ("entrez" or "envoy")
+#   $1 - Category ("entrez", "enlighten" or "envoy")
 #   $2 - Fixture name (e.g., "login-success")
 #   $3 - Output prefix from capture_curl
+#   $4 - "allow-failure" to save a non-2xx response; otherwise such a
+#        response is skipped with a warning and the existing fixture kept
 #
 # Example:
 #   output=$(capture_curl -X POST ...)
@@ -255,6 +281,10 @@ save_fixture() {
   if [[ -z $status_code ]]; then
     err "Failed to parse HTTP status code from response"
   fi
+  if [[ ${status_code:0:1} != 2 && ${4:-} != allow-failure ]]; then
+    warn "Skipping $category/$name: HTTP $status_code"
+    return 0
+  fi
 
   # Read headers and body
   local headers
@@ -269,6 +299,7 @@ save_fixture() {
   sanitized_body=$(sanitize_csrf "$sanitized_body")
   sanitized_body=$(sanitize_script_ids "$sanitized_body")
   sanitized_body=$(sanitize_serials "$sanitized_body")
+  sanitized_body=$(sanitize_account "$sanitized_body")
 
   local sanitized_headers
   sanitized_headers=$(sanitize_cookies "$headers")
@@ -276,6 +307,7 @@ save_fixture() {
   sanitized_headers=$(sanitize_server_version "$sanitized_headers")
   sanitized_headers=$(sanitize_timestamps "$sanitized_headers")
   sanitized_headers=$(sanitize_serials "$sanitized_headers")
+  sanitized_headers=$(sanitize_account "$sanitized_headers")
 
   # Create JSON structure
   local json_content
@@ -297,6 +329,25 @@ EOF
     echo "$json_content" >"$fixture_file"
     info "Saved fixture: $fixture_file"
   fi
+}
+
+# Store the token used against the gateway
+#
+# Fails when the value is not a JWT, such as an error body from a failed
+# token request.
+#
+# Usage:
+#   store_token <token>
+#
+# Arguments:
+#   $1 - The token
+#
+store_token() {
+  local token="$1"
+  if [[ $token != eyJ* ]]; then
+    err "Token request returned something other than a JWT"
+  fi
+  echo "$token" >"$TMP_DIR/jwt_token.txt"
 }
 
 # Capture HTTP request/response using curl
@@ -409,7 +460,7 @@ capture_entrez_login_failure() {
     -H "Content-Type: application/x-www-form-urlencoded" \
     "$ENTREZ_BASE_URL/login")
 
-  save_fixture entrez "login-failure" "$output"
+  save_fixture entrez "login-failure" "$output" allow-failure
 }
 
 # Capture successful Entrez token generation
@@ -438,7 +489,7 @@ capture_entrez_generate_token() {
     err "Failed to extract JWT token from response"
   fi
   if [[ $TOKEN_SOURCE == entrez-form ]]; then
-    echo "$token" >"$TMP_DIR/jwt_token.txt"
+    store_token "$token"
     info "Using the Entrez form token for Envoy authentication"
   fi
 
@@ -478,7 +529,7 @@ capture_enlighten_token() {
     --data-raw "$body" \
     "$ENTREZ_BASE_URL/tokens")
   if [[ $TOKEN_SOURCE == enlighten ]]; then
-    xargs <"${tokens}_stdout.txt" >"$TMP_DIR/jwt_token.txt"
+    store_token "$(xargs <"${tokens}_stdout.txt")"
     info "Using the Enlighten token for Envoy authentication"
   fi
   save_fixture entrez "tokens-success" "$tokens"
@@ -522,7 +573,7 @@ capture_envoy_authenticate_invalid() {
     -H "Authorization: Bearer invalid_token_here" \
     "https://$ENVOY_HOST/auth/check_jwt")
 
-  save_fixture envoy "authenticate-invalid" "$output"
+  save_fixture envoy "authenticate-invalid" "$output" allow-failure
 }
 
 # Read-only gateway endpoints, as `fixture-name|path`
