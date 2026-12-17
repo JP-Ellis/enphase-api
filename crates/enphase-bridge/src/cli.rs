@@ -48,7 +48,7 @@ pub enum TokenSource {
 /// With no subcommand the bridge runs; the Enphase identity arguments are then
 /// required (each may come from its environment variable) and validated at
 /// startup. A subcommand such as `version` needs none of them.
-#[derive(clap::Parser, Debug)]
+#[derive(clap::Parser)]
 #[command(name = "enphase-bridge")]
 #[command(about = "Enphase ↔ MQTT bridge for Home Assistant")]
 #[command(version = Version::default())]
@@ -172,7 +172,8 @@ impl Args {
     /// Parse `args` and check the token-source constraints.
     ///
     /// `--site-name` is required with `entrez-form`; `--site-name` and
-    /// `--commissioned` are rejected with `enlighten`.
+    /// `--commissioned` are rejected with `enlighten`. An empty site name
+    /// counts as absent, and the `version` subcommand skips these checks.
     ///
     /// # Errors
     ///
@@ -186,23 +187,61 @@ impl Args {
         use clap::error::ErrorKind;
         use clap::{CommandFactory as _, Parser as _};
 
-        let parsed = Self::try_parse_from(args)?;
+        let mut parsed = Self::try_parse_from(args)?;
+        parsed.site_name = parsed.site_name.filter(|name| !name.is_empty());
+        if matches!(parsed.command, Some(Command::Version)) {
+            return Ok(parsed);
+        }
         let problem = match parsed.token_source {
             TokenSource::EntrezForm if parsed.site_name.is_none() => {
-                Some("--token-source entrez-form requires --site-name")
+                Some("--token-source entrez-form requires --site-name (ENPHASE_SITE_NAME)")
             }
-            TokenSource::Enlighten if parsed.site_name.is_some() => {
-                Some("--site-name applies only with --token-source entrez-form")
-            }
-            TokenSource::Enlighten if parsed.commissioned.is_some() => {
-                Some("--commissioned applies only with --token-source entrez-form")
-            }
+            TokenSource::Enlighten if parsed.site_name.is_some() => Some(
+                "--site-name (ENPHASE_SITE_NAME) applies only with --token-source entrez-form; \
+                 set ENPHASE_TOKEN_SOURCE=entrez-form (or --token-source entrez-form), \
+                 or unset ENPHASE_SITE_NAME",
+            ),
+            TokenSource::Enlighten if parsed.commissioned.is_some() => Some(
+                "--commissioned (ENPHASE_COMMISSIONED) applies only with --token-source \
+                 entrez-form; set ENPHASE_TOKEN_SOURCE=entrez-form (or --token-source \
+                 entrez-form), or unset ENPHASE_COMMISSIONED",
+            ),
             TokenSource::Enlighten | TokenSource::EntrezForm => None,
         };
         match problem {
             Some(message) => Err(Self::command().error(ErrorKind::ArgumentConflict, message)),
             None => Ok(parsed),
         }
+    }
+}
+
+impl core::fmt::Debug for Args {
+    #[inline]
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        /// Stand-in printed for a password that is set.
+        const REDACTED: Option<&str> = Some("<redacted>");
+        f.debug_struct("Args")
+            .field("verbosity", &self.verbosity)
+            .field("username", &self.username)
+            .field("password", &self.password.as_ref().and(REDACTED))
+            .field("host", &self.host)
+            .field("token_source", &self.token_source)
+            .field("site_name", &self.site_name)
+            .field("serial_number", &self.serial_number)
+            .field("commissioned", &self.commissioned)
+            .field("token_cache", &self.token_cache)
+            .field("broker_host", &self.broker_host)
+            .field("broker_port", &self.broker_port)
+            .field("mqtt_username", &self.mqtt_username)
+            .field("mqtt_password", &self.mqtt_password.as_ref().and(REDACTED))
+            .field("client_id", &self.client_id)
+            .field("topic_prefix", &self.topic_prefix)
+            .field("poll_interval", &self.poll_interval)
+            .field("export_limit_max", &self.export_limit_max)
+            .field("command_retries", &self.command_retries)
+            .field("poll_failure_threshold", &self.poll_failure_threshold)
+            .field("command", &self.command)
+            .finish()
     }
 }
 
@@ -347,10 +386,45 @@ mod tests {
     #[case::entrez_form_without_site_name(&["--token-source", "entrez-form"], false)]
     #[case::enlighten_with_site_name(&["--site-name", "Site"], false)]
     #[case::enlighten_with_commissioned(&["--commissioned", "false"], false)]
+    #[case::enlighten_with_empty_site_name(&["--site-name", ""], true)]
+    #[case::version_ignores_site_name(&["--site-name", "Site", "version"], true)]
+    #[case::version_ignores_commissioned(&["--commissioned", "true", "version"], true)]
     fn token_source_args(#[case] extra: &[&str], #[case] valid: bool) {
         let mut argv = vec!["enphase-bridge"];
         argv.extend_from_slice(extra);
         assert_eq!(Args::try_parse_validated_from(argv).is_ok(), valid);
+    }
+
+    #[rstest]
+    #[case::site_name(&["--site-name", "Site"], "unset ENPHASE_SITE_NAME")]
+    #[case::commissioned(&["--commissioned", "false"], "unset ENPHASE_COMMISSIONED")]
+    fn enlighten_conflict_names_the_fix(#[case] extra: &[&str], #[case] unset: &str) {
+        let mut argv = vec!["enphase-bridge"];
+        argv.extend_from_slice(extra);
+        let message = Args::try_parse_validated_from(argv)
+            .expect_err("conflict is rejected")
+            .to_string();
+        assert!(
+            message.contains("ENPHASE_TOKEN_SOURCE=entrez-form") && message.contains(unset),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn debug_redacts_passwords() {
+        let args = Args::try_parse_from([
+            "enphase-bridge",
+            "--password",
+            "hunter2",
+            "--mqtt-password",
+            "swordfish",
+        ])
+        .expect("args parse");
+        let debug = format!("{args:?}");
+        assert!(
+            !debug.contains("hunter2") && !debug.contains("swordfish"),
+            "{debug}"
+        );
     }
 
     #[test]
