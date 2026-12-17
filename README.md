@@ -188,11 +188,14 @@ cargo test --test integration -- --ignored
 
 Required environment variables for integration tests:
 
--   `ENTREZ_USERNAME` - Your Enphase account username
--   `ENTREZ_PASSWORD` - Your Enphase account password
--   `ENVOY_HOST` - Your Envoy device hostname/IP
--   `ENVOY_NAME` - Your Envoy site name
--   `ENVOY_SERIAL_NUMBER` - Your Envoy device serial number
+-   `ENPHASE_USERNAME` - Your Enphase account username
+-   `ENPHASE_PASSWORD` - Your Enphase account password
+-   `ENPHASE_GATEWAY_HOST` - Your gateway's hostname or IP address
+
+Optional:
+
+-   `ENPHASE_GATEWAY_SERIAL` - Your gateway's serial number; read from the gateway when unset
+-   `ENPHASE_SITE_NAME` - Your site name, needed only by the Entrez form token test
 
 `.env.example` lists every variable. With [mise](https://mise.jdx.dev/), copy it to `.env` and mise loads it automatically.
 

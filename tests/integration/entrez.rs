@@ -5,18 +5,15 @@
 
 use enphase_api::auth::{Enlighten, EntrezForm, TokenProvider as _};
 
-/// Read a required environment variable.
-fn var(name: &str) -> Result<String, Box<dyn core::error::Error>> {
-    Ok(std::env::var(name)?)
-}
+use crate::{gateway_serial, var};
 
 #[tokio::test]
 #[ignore = "Requires Enphase credentials"]
 async fn enlighten_fetches_token() -> Result<(), Box<dyn core::error::Error>> {
     let provider = Enlighten::new(
-        var("ENTREZ_USERNAME")?,
-        var("ENTREZ_PASSWORD")?,
-        var("ENVOY_SERIAL_NUMBER")?,
+        var("ENPHASE_USERNAME")?,
+        var("ENPHASE_PASSWORD")?,
+        gateway_serial().await?,
     );
 
     let token = provider.fetch().await?;
@@ -29,10 +26,10 @@ async fn enlighten_fetches_token() -> Result<(), Box<dyn core::error::Error>> {
 #[ignore = "Requires Enphase credentials"]
 async fn entrez_form_fetches_token() -> Result<(), Box<dyn core::error::Error>> {
     let provider = EntrezForm::new(
-        var("ENTREZ_USERNAME")?,
-        var("ENTREZ_PASSWORD")?,
-        var("ENVOY_NAME")?,
-        var("ENVOY_SERIAL_NUMBER")?,
+        var("ENPHASE_USERNAME")?,
+        var("ENPHASE_PASSWORD")?,
+        var("ENPHASE_SITE_NAME")?,
+        gateway_serial().await?,
     );
 
     let token = provider.fetch().await?;

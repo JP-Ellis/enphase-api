@@ -21,13 +21,24 @@ use pretty_assertions::assert_eq;
 #[tokio::test]
 #[ignore = "requires a live Envoy device and credentials (phase 2)"]
 async fn envoy_controls_end_to_end() {
-    let host = std::env::var("ENVOY_HOST").expect("ENVOY_HOST is set");
+    let host = std::env::var("ENPHASE_GATEWAY_HOST").expect("ENPHASE_GATEWAY_HOST is set");
+    let serial = if let Ok(serial) = std::env::var("ENPHASE_GATEWAY_SERIAL") {
+        serial
+    } else {
+        let gateway = Envoy::builder().host(&host).build().expect("Envoy builds");
+        gateway
+            .system()
+            .info()
+            .await
+            .expect("gateway reports its serial")
+            .serial
+    };
     let envoy = Envoy::builder()
         .host(&host)
         .token_provider(Enlighten::new(
             std::env::var("ENPHASE_USERNAME").expect("ENPHASE_USERNAME is set"),
             std::env::var("ENPHASE_PASSWORD").expect("ENPHASE_PASSWORD is set"),
-            std::env::var("ENPHASE_SERIAL_NUMBER").expect("ENPHASE_SERIAL_NUMBER is set"),
+            serial,
         ))
         .build()
         .expect("Envoy builds");

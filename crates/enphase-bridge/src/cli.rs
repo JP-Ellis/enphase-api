@@ -66,8 +66,8 @@ pub struct Args {
     #[arg(long, env = "ENPHASE_PASSWORD")]
     pub password: Option<String>,
 
-    /// Envoy host (IP or hostname).
-    #[arg(long, env = "ENVOY_HOST")]
+    /// Gateway host (IP or hostname).
+    #[arg(long, env = "ENPHASE_GATEWAY_HOST")]
     pub host: Option<String>,
 
     /// How to obtain the Envoy token.
@@ -83,8 +83,9 @@ pub struct Args {
     #[arg(long, env = "ENPHASE_SITE_NAME")]
     pub site_name: Option<String>,
 
-    /// The Envoy serial number the token is generated for.
-    #[arg(long, env = "ENPHASE_SERIAL_NUMBER")]
+    /// The gateway serial the token is generated for; read from the gateway
+    /// when unset.
+    #[arg(long, env = "ENPHASE_GATEWAY_SERIAL")]
     pub serial_number: Option<String>,
 
     /// Whether the system is commissioned (`entrez-form` only; default `true`).

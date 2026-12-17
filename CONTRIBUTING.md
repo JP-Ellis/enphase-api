@@ -104,7 +104,7 @@ mise also loads a `.env` file from the repository root. Copy `.env.example` to `
 3.  Set up your Envoy gateway address for testing:
 
     ```bash
-    export ENVOY_HOST="envoy.local"
+    export ENPHASE_GATEWAY_HOST="envoy.local"
     ```
 
 4.  Build the project:
