@@ -764,23 +764,23 @@ pub struct Phases {
 }
 
 /// One phase's values in a [`Phases`].
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct PhaseSample {
     /// Active power in W.
-    pub p: f64,
+    pub p: Option<f64>,
     /// Reactive power in var.
-    pub q: f64,
+    pub q: Option<f64>,
     /// Apparent power in VA.
-    pub s: f64,
+    pub s: Option<f64>,
     /// RMS voltage in V.
-    pub v: f64,
+    pub v: Option<f64>,
     /// RMS current in A.
-    pub i: f64,
+    pub i: Option<f64>,
     /// Power factor.
-    pub pf: f64,
+    pub pf: Option<f64>,
     /// Frequency in Hz.
-    pub f: f64,
+    pub f: Option<f64>,
 }
 
 /// Splits a server-sent event body into decoded [`StreamFrame`]s.
@@ -1064,6 +1064,23 @@ mod tests {
         assert_eq!(
             outcomes,
             ["ok", "could not decode response from /stream/meter", "ok"]
+        );
+    }
+
+    #[tokio::test]
+    async fn stream_frame_missing_a_phase_field_decodes() {
+        let body = "data: {\"production\":{\"ph-a\":{\"p\":12.5,\"v\":240.1}}}\n\n".to_owned();
+
+        let (outcomes, frames) = collect_stream(body).await;
+
+        assert_eq!(outcomes, ["ok"]);
+        let sample = frames
+            .first()
+            .and_then(|frame| frame.production.ph_a.clone())
+            .expect("phase A decodes");
+        assert_eq!(
+            (sample.p, sample.v, sample.f),
+            (Some(12.5_f64), Some(240.1_f64), None)
         );
     }
 

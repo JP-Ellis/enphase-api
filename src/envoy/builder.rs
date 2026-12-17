@@ -173,7 +173,7 @@ impl EnvoyBuilder {
         }
         let client = match self.client {
             Some(client) => client,
-            None => default_client()?,
+            None => default_client(IDLE_TIMEOUT)?,
         };
         let auth = self.provider.map(|provider| Auth {
             provider,
@@ -205,14 +205,31 @@ fn host_url(host: &str) -> Result<Url> {
     if bare { Ok(url) } else { Err(invalid()) }
 }
 
+/// How long the default client waits on a silent connection.
+const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
+
 /// Build the client used when the caller supplies none.
 ///
-/// Accepts the gateway's self-signed certificate, times out after 30 s and
-/// keeps no cookie store.
-fn default_client() -> Result<Client> {
+/// Accepts the gateway's self-signed certificate and keeps no cookie store.
+/// The limits apply to connecting and to each read, so a live stream stays
+/// open while the gateway keeps sending.
+///
+/// # Arguments
+///
+/// * `idle` - How long to wait on a silent connection.
+///
+/// # Returns
+///
+/// The client.
+///
+/// # Errors
+///
+/// Returns an error if the TLS backend fails to initialise.
+pub(crate) fn default_client(idle: Duration) -> Result<Client> {
     Ok(Client::builder()
         .user_agent(concat!("enphase-api/", env!("CARGO_PKG_VERSION")))
-        .timeout(Duration::from_secs(30))
+        .connect_timeout(idle)
+        .read_timeout(idle)
         .danger_accept_invalid_certs(true)
         .build()?)
 }

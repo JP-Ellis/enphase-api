@@ -420,6 +420,23 @@ impl PvLimit {
     pub const fn pct(&self) -> Percent {
         self.pct
     }
+
+    /// Turn the limit on or off, keeping every other setting.
+    #[inline]
+    #[must_use]
+    pub const fn with_enabled(mut self, enabled: bool) -> Self {
+        self.enable = enabled;
+        self
+    }
+
+    /// Set the limit as a percentage of rated output, keeping every other
+    /// setting.
+    #[inline]
+    #[must_use]
+    pub const fn with_pct(mut self, pct: Percent) -> Self {
+        self.pct = pct;
+        self
+    }
 }
 
 // MARK: Site settings
@@ -760,6 +777,40 @@ mod tests {
         test_envoy(&server)
             .limits()
             .set_pv_limit(&crate::limits::PvLimit::new(true, pct))
+            .await
+            .expect("gateway accepts the limit");
+    }
+
+    #[tokio::test]
+    async fn pv_limit_read_modify_write_keeps_unknown_fields() {
+        let server = MockServer::start().await;
+        mount_get(
+            &server,
+            "/ivp/sc/pvlimit",
+            ResponseTemplate::new(200).set_body_json(json!({
+                "enable": false,
+                "pv_limit_pct": 100_u8,
+                "future_setting": 7_u8
+            })),
+        )
+        .await;
+        Mock::given(method("POST"))
+            .and(path("/ivp/sc/pvlimit"))
+            .and(body_json(json!({
+                "enable": true,
+                "pv_limit_pct": 40_u8,
+                "future_setting": 7_u8
+            })))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let limits = test_envoy(&server).limits();
+        let pct = crate::types::Percent::new(40).expect("40 is a percentage");
+
+        let read = limits.pv_limit().await.expect("limit decodes");
+        limits
+            .set_pv_limit(&read.with_enabled(true).with_pct(pct))
             .await
             .expect("gateway accepts the limit");
     }

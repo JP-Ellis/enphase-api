@@ -42,8 +42,10 @@ insta             = "=1.49.0"
 pretty_assertions = "=1.4.1"
 rstest            = "=0.29.1"
 tokio             = { version = "=1.54.2", features = [
+  "io-util",
   "macros",
-  "rt-multi-thread"
+  "net",
+  "rt-multi-thread",
 ] }
 wiremock          = "=0.6.5"
 
