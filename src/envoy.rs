@@ -24,7 +24,7 @@ use crate::error::{Error, Result, decode};
 /// Path of the endpoint that turns a JWT into a session.
 const CHECK_JWT_PATH: &str = "/auth/check_jwt";
 /// Method used for [`CHECK_JWT_PATH`].
-const CHECK_JWT_METHOD: Method = Method::POST;
+const CHECK_JWT_METHOD: Method = Method::GET;
 /// Name of the session cookie set by [`CHECK_JWT_PATH`].
 const SESSION_COOKIE: &str = "sessionId";
 
@@ -286,19 +286,27 @@ pub(crate) enum PathSpec<'a> {
 
 impl PathSpec<'_> {
     /// Resolve this path against `base`.
+    ///
+    /// Rejects a path that leaves the base origin, such as `//other.host/x`,
+    /// so credentials are only ever sent to the gateway.
     fn resolve(&self, base: &Url) -> Result<Url> {
         let invalid =
             |e: &dyn fmt::Display| Error::InvalidInput(format!("invalid request path: {e}"));
-        match *self {
-            Self::Raw(path) => base.join(path).map_err(|e| invalid(&e)),
+        let url = match *self {
+            Self::Raw(path) => base.join(path).map_err(|e| invalid(&e))?,
             Self::Segments(prefix, segments) => {
                 let mut url = base.join(prefix).map_err(|e| invalid(&e))?;
                 url.path_segments_mut()
                     .map_err(|()| invalid(&"base URL cannot have a path"))?
                     .pop_if_empty()
                     .extend(segments);
-                Ok(url)
+                url
             }
+        };
+        if url.origin() == base.origin() {
+            Ok(url)
+        } else {
+            Err(invalid(&"path must stay on the gateway's origin"))
         }
     }
 }
@@ -804,6 +812,21 @@ mod tests {
         assert_eq!(value, json!([]));
     }
 
+    #[rstest]
+    #[case::scheme_relative("//evil.example/x")]
+    #[case::absolute("https://evil.example/x")]
+    #[tokio::test]
+    async fn escape_hatch_rejects_other_origins(#[case] target: &str) {
+        let server = MockServer::start().await;
+        let provider = CountingProvider::new(&[token(LONG, "a")]);
+        let envoy = test_envoy_with(&server, provider.clone()).await;
+
+        let result = envoy.get_text(target).await;
+
+        assert!(matches!(result, Err(Error::InvalidInput(_))), "{result:?}");
+        assert_eq!(provider.fetches(), 0);
+    }
+
     #[tokio::test]
     async fn segments_are_percent_encoded() {
         let server = MockServer::start().await;
@@ -820,7 +843,7 @@ mod tests {
     async fn check_token_validates_without_storing() {
         let server = MockServer::start().await;
         let (valid, invalid) = (token(LONG, "valid"), token(LONG, "invalid"));
-        Mock::given(method("POST"))
+        Mock::given(method("GET"))
             .and(path("/auth/check_jwt"))
             .and(header("authorization", bearer(&invalid).as_str()))
             .respond_with(fixture_response("envoy", "authenticate-invalid"))

@@ -179,7 +179,9 @@ impl EnvoyBuilder {
 
 /// Parse `https://{host}`, rejecting anything beyond a host and port.
 fn host_url(host: &str) -> Result<Url> {
-    let invalid = || Error::InvalidInput(format!("invalid host: {host:?}"));
+    // The message omits `host`, which may carry a password as userinfo.
+    let invalid =
+        || Error::InvalidInput("host must be a host name with an optional port".to_owned());
     let url = Url::parse(&format!("https://{host}")).map_err(|_err| invalid())?;
     let bare = url.path() == "/"
         && url.query().is_none()
