@@ -1,0 +1,6 @@
+{
+  "name": "login-failure",
+  "status_code": 401,
+  "headers": ["content-type: application/json; charset=utf-8"],
+  "body": "{\"message\":\"failure\"}"
+}

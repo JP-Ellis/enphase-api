@@ -1,5 +1,7 @@
 //! Obtaining, holding and persisting Envoy tokens.
 
+mod enlighten;
+mod entrez_form;
 mod store;
 mod token;
 
@@ -7,6 +9,8 @@ use core::fmt::Debug;
 use core::future::Future;
 use core::pin::Pin;
 
+pub use enlighten::Enlighten;
+pub use entrez_form::EntrezForm;
 pub use store::FileTokenStore;
 pub use token::{Token, TokenRole};
 
@@ -47,4 +51,28 @@ pub trait TokenStore: Send + Sync + Debug {
     ///
     /// Returns an error if the token cannot be written.
     fn save(&self, token: &Token) -> Result<()>;
+}
+
+/// Build the HTTP client providers use by default: cookie jar and 30 s timeout.
+#[expect(
+    clippy::expect_used,
+    reason = "a client with only a cookie store, user agent and timeout always builds"
+)]
+fn default_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .user_agent(concat!("enphase-api/", env!("CARGO_PKG_VERSION")))
+        .cookie_store(true)
+        .timeout(core::time::Duration::from_secs(30))
+        .build()
+        .expect("default HTTP client builds")
+}
+
+/// Join an absolute `path` onto `base`.
+///
+/// # Errors
+///
+/// Returns [`Error::InvalidInput`] if the result is not a valid URL.
+fn endpoint(base: &reqwest::Url, path: &str) -> Result<reqwest::Url> {
+    base.join(path)
+        .map_err(|e| crate::error::Error::InvalidInput(format!("invalid endpoint URL: {e}")))
 }

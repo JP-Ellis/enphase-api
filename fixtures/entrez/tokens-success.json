@@ -1,0 +1,6 @@
+{
+  "name": "tokens-success",
+  "status_code": 200,
+  "headers": ["content-type: text/plain; charset=utf-8"],
+  "body": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiIxMjEyMTIxMjEyMTIiLCJlbnBoYXNlVXNlciI6Im93bmVyIiwiZXhwIjo0MTAyNDQ0ODAwfQ.sig"
+}

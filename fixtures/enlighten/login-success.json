@@ -1,0 +1,6 @@
+{
+  "name": "login-success",
+  "status_code": 200,
+  "headers": ["content-type: application/json; charset=utf-8"],
+  "body": "{\"message\":\"success\",\"session_id\":\"SANITIZED_SESSION\",\"manager_token\":\"SANITIZED_JWT_TOKEN\",\"is_consumer\":true}"
+}
