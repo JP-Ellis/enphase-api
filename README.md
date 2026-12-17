@@ -221,6 +221,8 @@ Required environment variables for integration tests:
 -   `ENVOY_NAME` - Your Envoy site name
 -   `ENVOY_SERIAL_NUMBER` - Your Envoy device serial number
 
+`.env.example` lists every variable. With [mise](https://mise.jdx.dev/), copy it to `.env` and mise loads it automatically.
+
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
