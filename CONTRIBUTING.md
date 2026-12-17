@@ -88,6 +88,8 @@ The claiming process is there to help ensure effort is not wasted. Even if you a
 
 Optionally, [`mise`](https://mise.jdx.dev/) can provision the toolchain and the development tools (`cargo-hack`, `cargo-nextest`, `cargo-tarpaulin`, `prek`) for you with `mise install`. The Rust version in `mise.toml` is kept in sync with `rust-toolchain.toml`.
 
+mise also loads a `.env` file from the repository root. Copy `.env.example` to `.env` and fill in your credentials to run the integration tests and `scripts/generate-fixtures`.
+
 ### Installation
 
 1.  Fork the repository on GitHub.

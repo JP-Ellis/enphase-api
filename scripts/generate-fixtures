@@ -6,7 +6,7 @@
 # This script captures real HTTP request/response pairs from Enphase APIs
 # and saves them as test fixtures with sanitized sensitive data.
 #
-# Environment variables (should be in .env, loaded by direnv):
+# Environment variables (set in .env, loaded by mise):
 #   ENTREZ_USERNAME
 #   ENTREZ_PASSWORD
 #   ENVOY_HOST

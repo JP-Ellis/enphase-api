@@ -22,3 +22,11 @@ experimental = true
 "cargo:cargo-nextest"   = "0.9"
 "cargo:cargo-tarpaulin" = "0.37"
 "cargo:prek"            = "0.4"
+
+[env]
+# Lets rust-analyzer use nightly-only proc-macro features on a stable toolchain.
+# rust-lang/rust-analyzer#17149
+RUSTC_BOOTSTRAP = "1"
+
+# Local credentials and device details; see .env.example.
+_.file = { path = ".env", redact = true }
