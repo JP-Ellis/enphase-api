@@ -764,7 +764,7 @@ pub struct Phases {
 }
 
 /// One phase's values in a [`Phases`].
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct PhaseSample {
     /// Active power in W.
