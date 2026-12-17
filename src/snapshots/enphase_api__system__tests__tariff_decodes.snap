@@ -1,0 +1,55 @@
+---
+source: src/system.rs
+expression: decoded
+---
+Tariff {
+    currency: Some(
+        Currency {
+            code: Some(
+                "GBP",
+            ),
+            extra: {},
+        },
+    ),
+    logger: Some(
+        "mylogger",
+    ),
+    storage_settings: Some(
+        StorageSettings {
+            mode: Some(
+                SelfConsumption,
+            ),
+            operation_mode_sub_type: Some(
+                "",
+            ),
+            reserved_soc: Some(
+                0.0,
+            ),
+            very_low_soc: Some(
+                5,
+            ),
+            charge_from_grid: Some(
+                false,
+            ),
+            extra: {},
+        },
+    ),
+    single_rate: Some(
+        SingleRate {
+            rate: Some(
+                0.3279,
+            ),
+            sell: Some(
+                0.12,
+            ),
+            extra: {},
+        },
+    ),
+    seasons: Some(
+        [],
+    ),
+    seasons_sell: Some(
+        [],
+    ),
+    extra: {},
+}

@@ -193,7 +193,15 @@ fn futures_are_send() {
     assert_send(envoy.send_text(Method::PUT, "/x", &()));
     assert_send(envoy.check_token(&tok));
     let eid = DeviceEid::from(1);
+    assert_send(envoy.system().info());
+    assert_send(envoy.system().home());
     assert_send(envoy.system().inventory());
+    assert_send(envoy.system().events());
+    assert_send(envoy.system().inventory_table());
+    assert_send(envoy.system().dcc_table());
+    assert_send(envoy.system().cloud_reporting());
+    assert_send(envoy.system().tariff());
+    assert_send(envoy.system().set_tariff(&crate::system::Tariff::default()));
     assert_send(envoy.inverters().list());
     assert_send(envoy.inverters().power(eid));
     assert_send(envoy.inverters().set_power(eid, PowerState::Off));

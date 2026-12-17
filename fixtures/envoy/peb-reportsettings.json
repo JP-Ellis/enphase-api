@@ -1,0 +1,5 @@
+{
+  "name": "peb-reportsettings",
+  "status_code": 200,
+  "body": "{\"reportsettings\":{\"bandwidth\":\"high\",\"diag_duration_mins\":0,\"diag_remaining_secs\":0}}"
+}

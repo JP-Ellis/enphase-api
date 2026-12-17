@@ -1,5 +1,5 @@
 {
   "name": "inventory",
   "status_code": 200,
-  "body": "[{\"type\":\"PCU\",\"devices\":[{\"serial_num\":\"482412345678\"},{\"serial_num\":\"482412345679\"}]},{\"type\":\"NSRB\",\"devices\":[{\"serial_num\":\"123456789012\"}]}]"
+  "body": "[{\"type\":\"PCU\",\"devices\":[{\"part_num\":\"800-01714-r02\",\"installed\":\"1671630660\",\"serial_num\":\"123456789110\",\"device_status\":[\"envoy.global.ok\"],\"last_rpt_date\":\"1686944603\",\"admin_state\":1,\"dev_type\":1,\"created_date\":\"1671630660\",\"img_load_date\":\"1613405094\",\"img_pnum_running\":\"520-00082-r01-v04.27.04\",\"ptpn\":\"540-00169-r01-v04.27.09\",\"chaneid\":1627390225,\"device_control\":[{\"gficlearset\":false}],\"producing\":true,\"communicating\":true,\"provisioned\":true,\"operating\":true},{\"part_num\":\"800-01714-r02\",\"installed\":\"1671630664\",\"serial_num\":\"123456789104\",\"device_status\":[\"envoy.global.ok\"],\"last_rpt_date\":\"1686944604\",\"admin_state\":1,\"dev_type\":1,\"created_date\":\"1671630664\",\"img_load_date\":\"1613405094\",\"img_pnum_running\":\"520-00082-r01-v04.27.04\",\"ptpn\":\"540-00169-r01-v04.27.09\",\"chaneid\":1627390481,\"device_control\":[{\"gficlearset\":false}],\"producing\":true,\"communicating\":true,\"provisioned\":true,\"operating\":true}]},{\"type\":\"ACB\",\"devices\":[]}]"
 }

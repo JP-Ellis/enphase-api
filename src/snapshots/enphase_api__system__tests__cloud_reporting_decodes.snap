@@ -1,0 +1,15 @@
+---
+source: src/system.rs
+expression: decoded
+---
+CloudReporting {
+    bandwidth: Some(
+        High,
+    ),
+    diag_duration_mins: Some(
+        0,
+    ),
+    diag_remaining_secs: Some(
+        0,
+    ),
+}

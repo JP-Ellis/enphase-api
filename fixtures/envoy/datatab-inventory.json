@@ -1,0 +1,5 @@
+{
+  "name": "datatab-inventory",
+  "status_code": 200,
+  "body": "{\"sEcho\":0,\"iTotalRecords\":14,\"iTotalDisplayRecords\":14,\"aaData\":[[\"800-01714-r02\",\"Wed Dec 21, 2022 01:51 PM GMT\",\"123456789101\",\"OK<br>\",\"520-00082-r01-v04.27.04 - Mon Feb 15, 2021 04:04 PM GMT\",\"880-00791-r09\",\"480-00031-r01-v00.0c.01\",\"Mon Jun 19, 2023 04:19 PM BST\"],[\"800-01714-r02\",\"Wed Dec 21, 2022 01:51 PM GMT\",\"123456789111\",\"OK<br>\",\"520-00082-r01-v04.27.04 - Mon Feb 15, 2021 04:04 PM GMT\",\"880-00791-r09\",\"480-00031-r01-v00.0c.01\",\"Mon Jun 19, 2023 04:19 PM BST\"]]}"
+}
