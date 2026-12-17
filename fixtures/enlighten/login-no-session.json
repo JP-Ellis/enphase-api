@@ -1,0 +1,6 @@
+{
+  "name": "login-no-session",
+  "status_code": 200,
+  "headers": ["content-type: application/json; charset=utf-8"],
+  "body": "{\"message\":\"success\",\"session_id\":\"\",\"manager_token\":\"eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiIxMjEyMTIxMjEyMTIiLCJlbnBoYXNlVXNlciI6Im93bmVyIiwiZXhwIjo0MTAyNDQ0ODAwfQ.sig\",\"is_consumer\":true}"
+}
