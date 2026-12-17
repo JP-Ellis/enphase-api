@@ -543,6 +543,82 @@ async fn segments_are_percent_encoded() {
         .expect("request reaches the encoded path");
 }
 
+#[rstest]
+#[case::dot(&["."])]
+#[case::dot_dot(&[".."])]
+#[case::trailing_dot_dot(&["a", ".."])]
+#[tokio::test]
+async fn dot_segments_are_rejected(#[case] segments: &[&str]) {
+    let server = MockServer::start().await;
+    let provider = CountingProvider::new(&[token(LONG, "a")]);
+    let envoy = test_envoy_with(&server, provider.clone()).await;
+    let spec = RequestSpec::new(Method::GET, PathSpec::Segments("/ivp/x", segments));
+
+    let result = envoy.execute(spec).await;
+
+    assert!(matches!(result, Err(Error::InvalidInput(_))), "{result:?}");
+    assert_eq!(provider.fetches(), 0);
+}
+
+#[tokio::test]
+async fn failed_refresh_backs_off() {
+    let server = MockServer::start().await;
+    mount_get(&server, "/x", ResponseTemplate::new(200)).await;
+    let provider = OnceProvider {
+        token: token(Duration::from_secs(60), "short"),
+        fetches: Arc::new(AtomicUsize::new(0)),
+    };
+    let envoy = test_envoy_with(&server, provider.clone()).await;
+
+    for _ in 0..3_u8 {
+        envoy
+            .get_text("/x")
+            .await
+            .expect("request keeps the held token");
+    }
+
+    assert_eq!(provider.fetches.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn forced_renewal_ignores_back_off() {
+    let server = MockServer::start().await;
+    let short = token(Duration::from_secs(60), "short");
+    for (status, times, priority) in [(200, Some(2), 1), (401, Some(1), 2), (200, None, 3)] {
+        let mock = Mock::given(method("GET"))
+            .and(path("/x"))
+            .respond_with(ResponseTemplate::new(status).set_body_string("ok"))
+            .with_priority(priority);
+        match times {
+            Some(n) => mock.up_to_n_times(n),
+            None => mock,
+        }
+        .mount(&server)
+        .await;
+    }
+    let provider = OnceProvider {
+        token: short.clone(),
+        fetches: Arc::new(AtomicUsize::new(0)),
+    };
+    let envoy = test_envoy_with(&server, provider.clone()).await;
+
+    envoy.get_text("/x").await.expect("first request succeeds");
+    envoy
+        .get_text("/x")
+        .await
+        .expect("refresh fails, held token kept");
+    let body = envoy.get_text("/x").await.expect("401 renews and retries");
+
+    assert_eq!(
+        (
+            body.as_str(),
+            provider.fetches.load(Ordering::SeqCst),
+            checked_tokens(&server).await
+        ),
+        ("ok", 2, vec![bearer(&short), bearer(&short)])
+    );
+}
+
 #[tokio::test]
 async fn check_token_validates_without_storing() {
     let server = MockServer::start().await;
