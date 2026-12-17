@@ -1,7 +1,7 @@
 //! The bridge's async run loop.
 //!
-//! Two cooperating tasks run on a `LocalSet` (the library's [`Envoy`] is
-//! `!Send`): an **MQTT driver** that drives `eventloop.poll()` continuously and
+//! Two cooperating tasks run on the multi-threaded runtime: an **MQTT driver**,
+//! spawned with `tokio::spawn`, that drives `eventloop.poll()` continuously and
 //! forwards connection events and parsed commands over an `mpsc` channel, and a
 //! **device worker** that owns the [`EnphaseControls`] and the [`StateCache`],
 //! services the channel and a poll interval, and publishes. Because device I/O
@@ -37,7 +37,7 @@ use crate::topics::BridgeTopics;
 /// can be unit-tested with a mock, without a live broker. [`AsyncClient`] is the
 /// real implementation; every publish and subscribe is `QoS::AtLeastOnce`.
 #[cfg_attr(test, mockall::automock)]
-#[async_trait(?Send)]
+#[async_trait]
 pub(crate) trait MqttClient {
     /// Publish one message.
     ///
@@ -64,7 +64,7 @@ pub(crate) trait MqttClient {
     async fn subscribe(&self, topic: String) -> anyhow::Result<()>;
 }
 
-#[async_trait(?Send)]
+#[async_trait]
 impl MqttClient for AsyncClient {
     #[inline]
     async fn publish(&self, topic: String, retain: bool, payload: String) -> anyhow::Result<()> {
@@ -651,17 +651,17 @@ async fn handle_worker_msg(
 
 /// The device worker: own the controls and cache, service the channel and poll.
 ///
-/// Runs on the `LocalSet` thread. Reacts to connection events and commands from
-/// the driver, polls on the interval, and publishes the cache's view while the
+/// Runs in the caller's task. Reacts to connection events and commands from the
+/// driver, polls on the interval, and publishes the cache's view while the
 /// broker is connected. On a shutdown signal it publishes availability `offline`
-/// once and returns `Ok`, which ends `run_until` and drops the driver. If the
+/// once and returns `Ok`, after which [`run`] aborts the driver. If the
 /// driver task ends first (its sender is dropped), the worker returns an error so
 /// a supervisor restarts the process rather than leaving it silently idle.
 ///
 /// # Arguments
 ///
 /// * `client` - The connected MQTT client.
-/// * `controls` - The device controls (owned; `!Send`).
+/// * `controls` - The device controls (owned).
 /// * `topics` - The bridge's topic layout.
 /// * `rx` - The channel from the MQTT driver.
 /// * `config` - The resilience knobs (poll interval, thresholds, cap).
@@ -689,7 +689,7 @@ async fn device_worker(
             () = &mut shutdown => {
                 info!("shutdown signal received; marking bridge offline");
                 // The authoritative offline signal is the Last Will: returning
-                // here ends `run_until`, drops the driver, and closes the socket
+                // here makes `run` abort the driver, which closes the socket
                 // without a DISCONNECT, so the broker fires the retained LWT. This
                 // enqueued publish is a best-effort redundancy and may not flush
                 // before the driver is dropped. Anything that later sends a
@@ -727,9 +727,9 @@ async fn device_worker(
 
 /// Run the bridge until a shutdown signal is received.
 ///
-/// Connects to MQTT and runs two cooperating tasks on a `LocalSet`: a driver that
-/// keeps the event loop polled, and a worker that owns the device controls and
-/// cache. On SIGINT/SIGTERM the worker returns and the broker's Last Will marks
+/// Connects to MQTT and runs two cooperating tasks: a spawned driver that keeps
+/// the event loop polled, and a worker in the current task that owns the device
+/// controls and cache. The driver is aborted once the worker returns. On SIGINT/SIGTERM the worker returns and the broker's Last Will marks
 /// the bridge offline; a crash is covered by the same Last Will.
 ///
 /// # Arguments
@@ -760,19 +760,19 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
 
     info!("enphase-bridge starting; connecting to MQTT broker");
 
-    let local = tokio::task::LocalSet::new();
-    local
-        .run_until(async move {
-            tokio::task::spawn_local(mqtt_driver(
-                eventloop,
-                client.clone(),
-                topics.clone(),
-                tx,
-                config.export_limit_max,
-            ));
-            device_worker(client, controls, topics, rx, config).await
-        })
-        .await
+    let driver = tokio::spawn(mqtt_driver(
+        eventloop,
+        client.clone(),
+        topics.clone(),
+        tx,
+        config.export_limit_max,
+    ));
+    let result = device_worker(client, controls, topics, rx, config).await;
+    // Wait for the abort so the event loop, and its socket, is dropped before
+    // returning. A driver panic already surfaced as the worker's channel error.
+    driver.abort();
+    drop(driver.await);
+    result
 }
 
 #[cfg(test)]
