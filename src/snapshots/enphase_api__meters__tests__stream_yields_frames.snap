@@ -1,0 +1,113 @@
+---
+source: src/meters.rs
+expression: frames.first()
+---
+Some(
+    StreamFrame {
+        production: Phases {
+            ph_a: Some(
+                PhaseSample {
+                    p: -0.0,
+                    q: 175.922,
+                    s: 182.78,
+                    v: 239.055,
+                    i: 0.764,
+                    pf: 0.0,
+                    f: 49.94,
+                },
+            ),
+            ph_b: Some(
+                PhaseSample {
+                    p: 0.0,
+                    q: 0.0,
+                    s: 0.0,
+                    v: 0.0,
+                    i: 0.0,
+                    pf: 0.0,
+                    f: 0.0,
+                },
+            ),
+            ph_c: Some(
+                PhaseSample {
+                    p: 0.0,
+                    q: 0.0,
+                    s: 0.0,
+                    v: 0.0,
+                    i: 0.0,
+                    pf: 0.0,
+                    f: 0.0,
+                },
+            ),
+        },
+        net_consumption: Phases {
+            ph_a: Some(
+                PhaseSample {
+                    p: 447.973,
+                    q: -710.332,
+                    s: 907.001,
+                    v: 239.302,
+                    i: 3.787,
+                    pf: 0.48,
+                    f: 49.94,
+                },
+            ),
+            ph_b: Some(
+                PhaseSample {
+                    p: 0.0,
+                    q: 0.0,
+                    s: 0.0,
+                    v: 0.0,
+                    i: 0.0,
+                    pf: 0.0,
+                    f: 0.0,
+                },
+            ),
+            ph_c: Some(
+                PhaseSample {
+                    p: 0.0,
+                    q: 0.0,
+                    s: 0.0,
+                    v: 0.0,
+                    i: 0.0,
+                    pf: 0.0,
+                    f: 0.0,
+                },
+            ),
+        },
+        total_consumption: Phases {
+            ph_a: Some(
+                PhaseSample {
+                    p: 447.973,
+                    q: -886.254,
+                    s: 1088.562,
+                    v: 239.178,
+                    i: 4.551,
+                    pf: 0.41,
+                    f: 49.94,
+                },
+            ),
+            ph_b: Some(
+                PhaseSample {
+                    p: 0.0,
+                    q: 0.0,
+                    s: 0.0,
+                    v: 0.0,
+                    i: 0.0,
+                    pf: 0.0,
+                    f: 0.0,
+                },
+            ),
+            ph_c: Some(
+                PhaseSample {
+                    p: 0.0,
+                    q: 0.0,
+                    s: 0.0,
+                    v: 0.0,
+                    i: 0.0,
+                    pf: 0.0,
+                    f: 0.0,
+                },
+            ),
+        },
+    },
+)

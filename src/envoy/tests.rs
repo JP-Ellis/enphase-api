@@ -226,6 +226,7 @@ fn futures_are_send() {
     assert_send(envoy.meters().live_stream());
     assert_send(envoy.meters().enable_live_stream());
     assert_send(envoy.meters().disable_live_stream());
+    assert_send(envoy.meters().stream());
     assert_send(envoy.inverters().list());
     assert_send(envoy.inverters().power(eid));
     assert_send(envoy.inverters().set_power(eid, PowerState::Off));
