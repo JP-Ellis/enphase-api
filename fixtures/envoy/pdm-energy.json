@@ -1,0 +1,5 @@
+{
+  "name": "pdm-energy",
+  "status_code": 200,
+  "body": "{\"production\":{\"pcu\":{\"wattHoursToday\":13251,\"wattHoursSevenDays\":91306,\"wattHoursLifetime\":8250671,\"wattsNow\":596},\"rgm\":{\"wattHoursToday\":0,\"wattHoursSevenDays\":0,\"wattHoursLifetime\":0,\"wattsNow\":0},\"eim\":{\"wattHoursToday\":0,\"wattHoursSevenDays\":0,\"wattHoursLifetime\":0,\"wattsNow\":0}},\"consumption\":{\"eim\":{\"wattHoursToday\":0,\"wattHoursSevenDays\":0,\"wattHoursLifetime\":0,\"wattsNow\":0}}}\n"
+}

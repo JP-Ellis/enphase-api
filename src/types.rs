@@ -112,6 +112,18 @@ pub enum PowerState {
     Off,
 }
 
+crate::open_enum::open_enum! {
+    /// What a meter or meter-backed total measures.
+    pub enum MeasurementType {
+        /// Energy produced by the inverters.
+        Production = "production",
+        /// Load with production netted off: positive imports, negative exports.
+        NetConsumption = "net-consumption",
+        /// Load alone, production excluded.
+        TotalConsumption = "total-consumption",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
