@@ -43,7 +43,7 @@ pub(crate) async fn test_envoy_with(
 
 /// Mount a `/auth/check_jwt` that accepts any token and sets [`SESSION_ID`].
 pub(crate) async fn mount_check_jwt(server: &MockServer) {
-    Mock::given(method("POST"))
+    Mock::given(method("GET"))
         .and(path("/auth/check_jwt"))
         .respond_with(
             fixture_response("envoy", "authenticate-valid").insert_header(
