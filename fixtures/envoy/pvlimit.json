@@ -1,0 +1,5 @@
+{
+  "name": "pvlimit",
+  "status_code": 200,
+  "body": "{\"enable\":false,\"pv_limit_pct\":100}\n"
+}

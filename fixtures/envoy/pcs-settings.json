@@ -1,0 +1,5 @@
+{
+  "name": "pcs-settings",
+  "status_code": 200,
+  "body": "{\"pcsOffering\":{\"PVOversubscription\":false,\"EnchargeOversubscription\":false,\"MPUAvoidance\":false},\"mainCircuitBreaker\":0.0,\"mainPanelBusbar\":0.0,\"mainPanelDERBreaker\":0.0,\"pvBreaker\":0.0,\"enchargeBreaker\":0.0,\"consumptionMeterLocation\":\"Between_Main_Load_Panel_and_Enpower\",\"override\":false,\"max_back_feed\":0.0}"
+}

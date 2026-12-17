@@ -1,0 +1,9 @@
+---
+source: src/limits.rs
+expression: decoded
+---
+PowerExportFlag {
+    pel: Some(
+        false,
+    ),
+}

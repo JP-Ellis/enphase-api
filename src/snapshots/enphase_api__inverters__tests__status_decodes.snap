@@ -1,0 +1,227 @@
+---
+source: src/inverters.rs
+expression: decoded
+---
+DeviceStatus {
+    counters: Some(
+        StatusCounters {
+            pcu: Some(
+                DeviceCounters {
+                    expected: Some(
+                        14,
+                    ),
+                    discovered: Some(
+                        14,
+                    ),
+                    ctrls_total: Some(
+                        14,
+                    ),
+                    ctrls_gone: Some(
+                        0,
+                    ),
+                    ctrls_communicating: Some(
+                        14,
+                    ),
+                    chans_total: Some(
+                        14,
+                    ),
+                    chans_recent: Some(
+                        14,
+                    ),
+                    chans_producing: Some(
+                        14,
+                    ),
+                },
+            ),
+            acb: Some(
+                DeviceCounters {
+                    expected: Some(
+                        0,
+                    ),
+                    discovered: Some(
+                        0,
+                    ),
+                    ctrls_total: Some(
+                        0,
+                    ),
+                    ctrls_gone: Some(
+                        0,
+                    ),
+                    ctrls_communicating: Some(
+                        0,
+                    ),
+                    chans_total: Some(
+                        0,
+                    ),
+                    chans_recent: Some(
+                        0,
+                    ),
+                    chans_producing: Some(
+                        0,
+                    ),
+                },
+            ),
+            nsrb: Some(
+                DeviceCounters {
+                    expected: Some(
+                        0,
+                    ),
+                    discovered: Some(
+                        0,
+                    ),
+                    ctrls_total: Some(
+                        0,
+                    ),
+                    ctrls_gone: Some(
+                        0,
+                    ),
+                    ctrls_communicating: Some(
+                        0,
+                    ),
+                    chans_total: Some(
+                        0,
+                    ),
+                    chans_recent: Some(
+                        0,
+                    ),
+                    chans_producing: Some(
+                        0,
+                    ),
+                },
+            ),
+            pld: Some(
+                DeviceCounters {
+                    expected: Some(
+                        14,
+                    ),
+                    discovered: Some(
+                        14,
+                    ),
+                    ctrls_total: Some(
+                        14,
+                    ),
+                    ctrls_gone: Some(
+                        0,
+                    ),
+                    ctrls_communicating: Some(
+                        14,
+                    ),
+                    chans_total: Some(
+                        14,
+                    ),
+                    chans_recent: Some(
+                        14,
+                    ),
+                    chans_producing: Some(
+                        14,
+                    ),
+                },
+            ),
+            esub: Some(
+                DeviceCounters {
+                    expected: Some(
+                        0,
+                    ),
+                    discovered: Some(
+                        0,
+                    ),
+                    ctrls_total: Some(
+                        0,
+                    ),
+                    ctrls_gone: Some(
+                        0,
+                    ),
+                    ctrls_communicating: Some(
+                        0,
+                    ),
+                    chans_total: Some(
+                        0,
+                    ),
+                    chans_recent: Some(
+                        0,
+                    ),
+                    chans_producing: Some(
+                        0,
+                    ),
+                },
+            ),
+        },
+    ),
+    pcu: Some(
+        StatusTable {
+            fields: [
+                "serialNumber",
+                "devType",
+                "communicating",
+                "recent",
+                "producing",
+                "reportDate",
+                "temperature",
+                "dcVoltageINmV",
+                "dcCurrentINmA",
+                "acVoltageINmV",
+                "acPowerINmW",
+            ],
+            values: [
+                [
+                    String("123456789101"),
+                    Number(1),
+                    Bool(true),
+                    Bool(true),
+                    Bool(true),
+                    Number(1687204569),
+                    Number(29),
+                    Number(36742),
+                    Number(677),
+                    Number(243872),
+                    Number(26456),
+                ],
+                [
+                    String("123456789114"),
+                    Number(1),
+                    Bool(true),
+                    Bool(true),
+                    Bool(true),
+                    Number(1687204571),
+                    Number(30),
+                    Number(36652),
+                    Number(711),
+                    Number(244184),
+                    Number(27046),
+                ],
+            ],
+        },
+    ),
+    acb: Some(
+        StatusTable {
+            fields: [
+                "serialNumber",
+                "SOC",
+                "minCellTemp",
+                "maxCellTemp",
+                "capacity",
+                "totVoltage",
+                "sleepEnabled",
+                "sleepMinSoc",
+                "sleepMaxSoc",
+            ],
+            values: [],
+        },
+    ),
+    nsrb: Some(
+        StatusTable {
+            fields: [
+                "serialNumber",
+                "relay",
+                "forced",
+                "reason_code",
+                "reason",
+                "line-count",
+                "line1-connected",
+                "line2-connected",
+                "line3-connected",
+            ],
+            values: [],
+        },
+    ),
+}

@@ -1,0 +1,5 @@
+{
+  "name": "der-settings",
+  "status_code": 200,
+  "body": "{\"der\":{\"der1\":\"DER_TYPE_ENCHARGE\",\"der2\":\"DER_TYPE_NONE\"}}"
+}

@@ -1,0 +1,11 @@
+---
+source: src/limits.rs
+expression: decoded
+---
+PvLimit {
+    enable: false,
+    pct: Percent(
+        100,
+    ),
+    extra: {},
+}

@@ -232,6 +232,16 @@ fn futures_are_send() {
     assert_send(envoy.inverters().set_power(eid, PowerState::Off));
     assert_send(envoy.inverters().all_power());
     assert_send(envoy.inverters().set_all_power(PowerState::Off));
+    assert_send(envoy.inverters().status());
+    assert_send(envoy.inverters().scan_status());
+    assert_send(envoy.inverters().comm_check());
+    assert_send(envoy.limits().pv_limit());
+    let pv = crate::limits::PvLimit::new(false, crate::types::Percent::new(0).expect("valid"));
+    assert_send(envoy.limits().set_pv_limit(&pv));
+    assert_send(envoy.limits().secondary_control());
+    assert_send(envoy.limits().power_export_limits());
+    assert_send(envoy.limits().power_control());
+    assert_send(envoy.limits().distributed_energy());
     assert_send(envoy.limits().export_limit());
     assert_send(envoy.limits().set_export_limit(&ExportLimit::export(0.0)));
     assert_send(envoy.grid_profile().list());

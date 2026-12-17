@@ -1,0 +1,167 @@
+---
+source: src/inverters.rs
+expression: decoded
+---
+ScanStatus {
+    active: Some(
+        false,
+    ),
+    is_suspended: Some(
+        false,
+    ),
+    controlled: Some(
+        false,
+    ),
+    scan_is_done: Some(
+        false,
+    ),
+    in_exclusive_mode: Some(
+        false,
+    ),
+    duration_in_minutes: Some(
+        0,
+    ),
+    remaining_minutes: Some(
+        0,
+    ),
+    exclusive_minutes: Some(
+        0,
+    ),
+    rem_minutes_exclusive: Some(
+        0,
+    ),
+    inhibit_device_scan: Some(
+        false,
+    ),
+    rqst_opportunity_modulus: Some(
+        0,
+    ),
+    curr_opportunity_modulus: Some(
+        0,
+    ),
+    devices_to_be_discovered: Some(
+        14,
+    ),
+    tot_devices_discovered: Some(
+        14,
+    ),
+    curr_devices_discovered: Some(
+        14,
+    ),
+    avg_rate_of_new_devices_discovered_per_min: Some(
+        14,
+    ),
+    avg_num_of_new_devices_discovered_per_poll: Some(
+        14,
+    ),
+    pcu: Some(
+        ScanResult {
+            expected: Some(
+                14,
+            ),
+            discovered: Some(
+                14,
+            ),
+            this_scan: Some(
+                14,
+            ),
+            per_min: Some(
+                14,
+            ),
+            per_poll: Some(
+                14,
+            ),
+        },
+    ),
+    acb: Some(
+        ScanResult {
+            expected: Some(
+                0,
+            ),
+            discovered: Some(
+                0,
+            ),
+            this_scan: Some(
+                0,
+            ),
+            per_min: Some(
+                0,
+            ),
+            per_poll: Some(
+                0,
+            ),
+        },
+    ),
+    nsrb: Some(
+        ScanResult {
+            expected: Some(
+                0,
+            ),
+            discovered: Some(
+                0,
+            ),
+            this_scan: Some(
+                0,
+            ),
+            per_min: Some(
+                0,
+            ),
+            per_poll: Some(
+                0,
+            ),
+        },
+    ),
+    esub: Some(
+        ScanResult {
+            expected: Some(
+                0,
+            ),
+            discovered: Some(
+                0,
+            ),
+            this_scan: Some(
+                0,
+            ),
+            per_min: Some(
+                0,
+            ),
+            per_poll: Some(
+                0,
+            ),
+        },
+    ),
+    pld: Some(
+        ScanResult {
+            expected: Some(
+                14,
+            ),
+            discovered: Some(
+                14,
+            ),
+            this_scan: Some(
+                14,
+            ),
+            per_min: Some(
+                14,
+            ),
+            per_poll: Some(
+                14,
+            ),
+        },
+    ),
+    mins_until_next_cycle: Some(
+        8,
+    ),
+    xdom_disabled_scan: Some(
+        false,
+    ),
+    polling_period_secs: Some(
+        900,
+    ),
+    polling_is_off: Some(
+        false,
+    ),
+    forget_all_scan: Some(
+        false,
+    ),
+}

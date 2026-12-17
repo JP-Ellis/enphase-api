@@ -1,0 +1,12 @@
+---
+source: src/limits.rs
+expression: decoded
+---
+DistributedEnergy {
+    der1: Some(
+        Encharge,
+    ),
+    der2: Some(
+        Unset,
+    ),
+}

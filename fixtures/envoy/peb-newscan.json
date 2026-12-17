@@ -1,0 +1,5 @@
+{
+  "name": "peb-newscan",
+  "status_code": 200,
+  "body": "{\"newDeviceScan\":{\"active\":false,\"is-suspended\":false,\"controlled\":false,\"scan-is-done\":false,\"in-exclusive-mode\":false,\"duration-in-minutes\":0,\"remaining-minutes\":0,\"exclusive-minutes\":0,\"rem-minutes-exclusive\":0,\"inhibit-device-scan\":false,\"rqst-opportunity-modulus\":0,\"curr-opportunity-modulus\":0,\"devices-to-be-discovered\":14,\"tot-devices-discovered\":14,\"curr-devices-discovered\":14,\"avg-rate-of-new-devices-discovered-per-min\":14,\"avg-num-of-new-devices-discovered-per-poll\":14,\"pcu\":{\"expected\":14,\"discovered\":14,\"this-scan\":14,\"per-min\":14,\"per-poll\":14},\"acb\":{\"expected\":0,\"discovered\":0,\"this-scan\":0,\"per-min\":0,\"per-poll\":0},\"nsrb\":{\"expected\":0,\"discovered\":0,\"this-scan\":0,\"per-min\":0,\"per-poll\":0},\"esub\":{\"expected\":0,\"discovered\":0,\"this-scan\":0,\"per-min\":0,\"per-poll\":0},\"pld\":{\"expected\":14,\"discovered\":14,\"this-scan\":14,\"per-min\":14,\"per-poll\":14},\"mins-until-next-cycle\":8,\"xdom-disabled-scan\":false,\"polling-period-secs\":900,\"polling-is-off\":false,\"forget-all-scan\":false}}"
+}
