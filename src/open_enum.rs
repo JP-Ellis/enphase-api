@@ -5,10 +5,6 @@
 /// The emitted enum derives `Debug, Clone, PartialEq, Eq, Hash` and gets
 /// `as_str`, `Display`, `Serialize` and `Deserialize`. An unknown wire value
 /// deserializes to `Other` and serializes back unchanged.
-#[cfg_attr(
-    not(test),
-    expect(unused_macros, reason = "first used by response models")
-)]
 macro_rules! open_enum {
     (
         $(#[$meta:meta])*
@@ -21,6 +17,7 @@ macro_rules! open_enum {
     ) => {
         $(#[$meta])*
         #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+        #[non_exhaustive]
         $vis enum $name {
             $(
                 $(#[$vmeta])*
@@ -51,7 +48,7 @@ macro_rules! open_enum {
 
         impl ::serde::Serialize for $name {
             #[inline]
-            fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+            fn serialize<S>(&self, serializer: S) -> ::core::result::Result<S::Ok, S::Error>
             where
                 S: ::serde::Serializer,
             {
@@ -61,7 +58,7 @@ macro_rules! open_enum {
 
         impl<'de> ::serde::Deserialize<'de> for $name {
             #[inline]
-            fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+            fn deserialize<D>(deserializer: D) -> ::core::result::Result<Self, D::Error>
             where
                 D: ::serde::Deserializer<'de>,
             {
@@ -75,7 +72,6 @@ macro_rules! open_enum {
     };
 }
 
-#[expect(unused_imports, reason = "first imported by response models")]
 pub(crate) use open_enum;
 
 #[cfg(test)]
