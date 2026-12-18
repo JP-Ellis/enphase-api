@@ -134,6 +134,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 **We welcome contributions!** If you need a specific API endpoint, please consider opening an issue or submitting a pull request.
 
+## Home Assistant
+
+The repository also ships a Home Assistant integration, `enphase_control`, that adds the controls Home Assistant core's `enphase_envoy` integration lacks. It complements `enphase_envoy` for telemetry and does not replace it.
+
+To install it through [HACS](https://hacs.xyz/):
+
+1.  In HACS, open the menu and choose **Custom repositories**.
+2.  Add `https://github.com/JP-Ellis/enphase-api` with the type **Integration**.
+3.  Download **Enphase Envoy Controls** and restart Home Assistant.
+4.  Go to **Settings > Devices & services > Add integration** and pick **Enphase Envoy Controls**.
+
+The integration signs in to the Envoy in one of three ways:
+
+-   An Enphase Enlighten account. Home Assistant fetches and renews tokens itself.
+-   A pasted Envoy access token.
+-   A file that holds an Envoy access token.
+
+The panel, export limit and grid profile controls need an installer token. The PV limit works with an owner token.
+
 ## Documentation
 
 -   [API Documentation](https://docs.rs/enphase-api)

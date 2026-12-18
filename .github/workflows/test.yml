@@ -45,6 +45,7 @@ jobs:
       - format
       - coverage
       - test
+      - python
 
     steps:
       - name: Failed
@@ -240,3 +241,29 @@ jobs:
         run: |-
           cargo hack --feature-powerset \
             nextest run --workspace
+
+  python:
+    name: Test Home Assistant integration
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410  # v2.0.2
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          enable-cache: true
+          cache-suffix: python
+
+      - name: Run Python tests
+        run: uv run pytest
+
+      - name: Type check
+        run: uv run mypy custom_components
+
+      - name: Run enphase-py Rust tests
+        run: cargo test -p enphase-py
