@@ -625,6 +625,7 @@ ENVOY_GET_ENDPOINTS=(
   "info|/info"
   "home|/home.json"
   "inventory|/inventory.json"
+  "inventory-deep|/inventory.json?deep=1"
   "datatab-events|/datatab/event_dt.rb"
   "datatab-inventory|/datatab/inventory_dt"
   "datatab-dcc|/datatab/admin_dcc_display_dt"

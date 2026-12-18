@@ -77,7 +77,11 @@ async fn list_grid_profiles() -> Result<(), Box<dyn core::error::Error>> {
 #[tokio::test]
 #[ignore = "Requires local Envoy device and Enphase credentials"]
 async fn read_inventory() -> Result<(), Box<dyn core::error::Error>> {
-    let sections = envoy().await?.system().inventory().await?;
+    let sections = envoy()
+        .await?
+        .system()
+        .inventory(&enphase_api::system::InventoryQuery::default())
+        .await?;
 
     for section in &sections {
         println!("{:?}: {} devices", section.kind, section.devices.len());
