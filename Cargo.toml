@@ -59,7 +59,7 @@ workspace = true
 
 [workspace]
 resolver = "2"
-members  = ["crates/enphase-bridge"]
+members  = ["crates/enphase-bridge", "crates/enphase-py"]
 
   [workspace.lints]
     [workspace.lints.clippy]

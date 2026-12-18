@@ -1,0 +1,38 @@
+#:schema https://www.schemastore.org/cargo.json
+
+[package]
+name        = "enphase-py"
+version     = "0.1.0"
+description = "Python bindings for the Enphase Envoy API client"
+edition     = "2024"
+authors     = ["JP-Ellis <josh@jpellis.me>"]
+license     = "MIT"
+repository  = "https://github.com/JP-Ellis/enphase-api"
+publish     = false
+
+[lib]
+# `rlib` lets `cargo test` build and run the unit tests.
+crate-type = ["cdylib", "rlib"]
+name       = "_native"
+
+[dependencies]
+enphase-api = { path = "../.." }
+
+# `extension-module` is deprecated: maturin >= 1.9.4 sets
+# PYO3_BUILD_EXTENSION_MODULE, so `cargo test` still links libpython.
+pyo3                = { version = "0.30", features = ["abi3-py313"] }
+pyo3-async-runtimes = { version = "0.30", features = ["tokio-runtime"] }
+tokio               = { version = "1", features = ["rt-multi-thread"] }
+tracing             = "0.1"
+
+[dev-dependencies]
+pretty_assertions = "=1.4.1"
+rstest            = "=0.29.1"
+tokio             = { version = "=1.54.2", features = [
+  "macros",
+  "rt-multi-thread"
+] }
+wiremock          = "=0.6.5"
+
+[lints]
+workspace = true
