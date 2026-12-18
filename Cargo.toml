@@ -9,6 +9,14 @@ repository  = "https://github.com/JP-Ellis/enphase-api"
 license     = "MIT"
 keywords    = ["api", "enphase", "envoy", "solar"]
 categories  = ["api-bindings"]
+include     = [
+  "/src",
+  "/tests",
+  "/fixtures",
+  "/README.md",
+  "/LICENSE",
+  "/CHANGELOG.md"
+]
 
 edition = "2024"
 
