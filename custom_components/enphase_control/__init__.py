@@ -1,0 +1,86 @@
+"""The Enphase Envoy Controls integration."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from enphase_control import Auth, Controller
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
+from homeassistant.core import HomeAssistant
+
+from .const import (
+    AUTH_ENLIGHTEN,
+    AUTH_TOKEN,
+    CONF_AUTH_METHOD,
+    CONF_SERIAL,
+    CONF_TOKEN,
+    CONF_TOKEN_FILE,
+    DOMAIN,
+)
+
+type EnphaseConfigEntry = ConfigEntry[Controller]
+
+
+def token_path(hass: HomeAssistant, entry_id: str) -> str:
+    """The file where an entry's Enlighten tokens are persisted."""
+    return hass.config.path(".storage", f"{DOMAIN}.{entry_id}.token")
+
+
+def build_auth(data: dict[str, str]) -> Auth:
+    """
+    Build the `Auth` described by a config entry's data.
+
+    Args:
+        data:
+            The entry data, holding `CONF_AUTH_METHOD` and that method's fields.
+
+    Returns:
+        The authentication for the gateway.
+    """
+    method = data[CONF_AUTH_METHOD]
+    if method == AUTH_ENLIGHTEN:
+        return Auth.enlighten(
+            data[CONF_USERNAME], data[CONF_PASSWORD], data[CONF_SERIAL]
+        )
+    if method == AUTH_TOKEN:
+        return Auth.token(data[CONF_TOKEN])
+    return Auth.token_file(data[CONF_TOKEN_FILE])
+
+
+async def build_controller(hass: HomeAssistant, entry: ConfigEntry) -> Controller:
+    """
+    Build the controller of a configured entry.
+
+    Args:
+        hass:
+            The Home Assistant instance.
+
+        entry:
+            The config entry holding the host and credentials.
+
+    Returns:
+        A controller that persists Enlighten tokens in the entry's token file.
+    """
+    return await Controller.connect(
+        entry.data[CONF_HOST],
+        build_auth(dict(entry.data)),
+        token_path(hass, entry.entry_id),
+    )
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: EnphaseConfigEntry) -> bool:
+    """Set up an Envoy from a config entry."""
+    entry.runtime_data = await build_controller(hass, entry)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: EnphaseConfigEntry) -> bool:
+    """Unload a config entry."""
+    return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Delete the entry's token file."""
+    path = Path(token_path(hass, entry.entry_id))
+    await hass.async_add_executor_job(lambda: path.unlink(missing_ok=True))

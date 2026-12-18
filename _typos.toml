@@ -8,4 +8,6 @@ extend-ignore-re = ["eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*"]
 
   [default.extend-words]
   # The gateway's part-number element in /info.
-  pn = "pn"
+  pn   = "pn"
+  # Home Assistant's name for its core instance.
+  hass = "hass"

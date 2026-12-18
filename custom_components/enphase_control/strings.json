@@ -1,0 +1,48 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to the Envoy",
+        "description": "Enter the address of the Envoy on your network.",
+        "data": { "host": "Host" }
+      },
+      "auth_method": {
+        "title": "Authentication",
+        "description": "Choose how Home Assistant signs in to the Envoy.",
+        "menu_options": {
+          "enlighten": "Enphase Enlighten account",
+          "token": "Paste a token",
+          "token_file": "Read a token from a file"
+        }
+      },
+      "enlighten": {
+        "title": "Enphase Enlighten account",
+        "description": "The credentials of the Enlighten account that owns this Envoy. Home Assistant fetches and renews tokens itself.",
+        "data": { "username": "Email", "password": "Password" }
+      },
+      "token": {
+        "title": "Envoy token",
+        "description": "Paste an Envoy access token.",
+        "data": { "token": "Token" }
+      },
+      "token_file": {
+        "title": "Envoy token file",
+        "description": "The path of a file holding an Envoy access token that something else keeps up to date.",
+        "data": { "token_file": "Token file path" }
+      },
+      "owner_token": {
+        "title": "Owner token",
+        "description": "This token has the owner role. The Envoy accepts only the PV production limit from an owner token. The panel switch, export limit and grid profile need an installer token. Continue to add the Envoy anyway."
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to the Envoy.",
+      "invalid_auth": "The Envoy or Enlighten rejected the credentials.",
+      "invalid_token_file": "The token file is missing, unreadable or does not hold a valid token.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This Envoy is already configured."
+    }
+  }
+}
