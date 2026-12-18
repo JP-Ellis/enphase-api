@@ -1,20 +1,33 @@
 # release-plz configuration file
 # See: https://release-plz.dev/docs/config
+#
+# Only `release-plz update` runs, once per crate, from
+# .github/workflows/release-pr.yml. .github/scripts/tag-releases.sh tags a
+# merged release PR, and the tag's workflow releases it: release-crate.yml
+# for `v*` and the cargo-dist release.yml for `enphase-bridge/v*`.
 [workspace]
-# Changelog
-changelog_update = true
+changelog_update   = true
+git_release_enable = false
+git_tag_enable     = false
+publish            = false
+semver_check       = true
 
-# Release/publish
-git_release_enable  = true
-publish             = true
-publish_allow_dirty = false
+[[package]]
+changelog_path = "CHANGELOG.md"
+git_tag_name   = "v{{ version }}"
+name           = "enphase-api"
 
-# Pull Request
-pr_draft = true
+[[package]]
+# The bridge is not on crates.io, so its version comes from its tags. Library
+# changes ship in the bridge too, so they release it as well.
+changelog_include = ["enphase-api"]
+changelog_path    = "crates/enphase-bridge/CHANGELOG.md"
+git_only          = true
+git_tag_name      = "enphase-bridge/v{{ version }}"
+name              = "enphase-bridge"
 
 [changelog]
 protect_breaking_commits = true
-tag_pattern              = '^v[0-9]+\.[0-9]+\.[0-9]+$'
 commit_preprocessors     = [
   # Remove the PR number added by GitHub when merging PR in UI
   { pattern = '\s*\(#([0-9]+)\)$', replace = "" },
