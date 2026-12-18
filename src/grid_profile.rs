@@ -725,7 +725,7 @@ mod tests {
         let server = MockServer::start().await;
         mount_get(
             &server,
-            "/ivp/grest/profile/G99-1-6:2020%20UK/1.2.10",
+            "/ivp/grest/profile/G99-1-6%3A2020%20UK/1.2.10",
             fixture_response("envoy", "grest-profile"),
         )
         .await;
