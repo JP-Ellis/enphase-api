@@ -10,7 +10,7 @@ use enphase_api::limits::LimitMode;
 use enphase_api::types::{Percent, PowerState};
 
 use crate::entity::{EntityKey, InverterKey, SiteKey};
-use crate::read::{Gateway, Source};
+use crate::read::{Gateway, Source, number};
 
 /// Attempts for each inverter inside a [`Command::Panels`] command.
 const PER_INVERTER_ATTEMPTS: u32 = 2;
@@ -387,9 +387,10 @@ impl Command {
             Self::ExportLimitEnabled(on) => {
                 vec![(EntityKey::Site(SiteKey::ExportLimitEnabled), on_off(on))]
             }
-            Self::ExportLimit(watts) => {
-                vec![(EntityKey::Site(SiteKey::ExportLimit), watts.to_string())]
-            }
+            Self::ExportLimit(watts) => number(watts)
+                .map(|payload| (EntityKey::Site(SiteKey::ExportLimit), payload))
+                .into_iter()
+                .collect(),
             Self::PvLimitEnabled(on) => {
                 vec![(EntityKey::Site(SiteKey::PvLimitEnabled), on_off(on))]
             }
@@ -413,10 +414,24 @@ mod tests {
     use crate::command::{Command, CommandContext, apply, parse};
     use crate::entity::EntityKey;
     use crate::read::enumerate;
-    use crate::test_support::{envoy_for, fixture_response, mount_fixture_set};
+    use crate::test_support::{envoy_for, fixture_response, mount_fixture_set, mount_get};
 
+    /// Serial of the fixture gateway's only microinverter.
     const SERIAL: &str = "482212345678";
 
+    /// A percentage known to be in range.
+    ///
+    /// # Arguments
+    ///
+    /// * `value` - The percentage.
+    ///
+    /// # Returns
+    ///
+    /// The percentage.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `value` is over 100.
     fn percent(value: u8) -> Percent {
         Percent::new(value).expect("percent is in range")
     }
@@ -487,6 +502,15 @@ mod tests {
         assert_eq!(parsed, Ok(Command::GridProfile("NZ:1.0".to_owned())));
     }
 
+    /// Answer one write whose body contains `body` with the `reply` fixture.
+    ///
+    /// # Arguments
+    ///
+    /// * `server` - Mock gateway.
+    /// * `verb` - HTTP method of the write.
+    /// * `route` - Path of the write.
+    /// * `reply` - Fixture to answer with.
+    /// * `body` - JSON the request body must contain.
     async fn mount_write(server: &MockServer, verb: &str, route: &str, reply: &str, body: Value) {
         Mock::given(method(verb))
             .and(path(route))
@@ -501,37 +525,59 @@ mod tests {
     #[case::export_off(
         Command::ExportLimitEnabled(false),
         "POST", "/ivp/ss/dpel", "dpel-set",
-        json!({"dynamic_pel_settings": {"enable": false}})
+        json!({"dynamic_pel_settings": {"enable": false}}),
+        None
+    )]
+    #[case::export_on_with_stored_value(
+        Command::ExportLimitEnabled(true),
+        "POST", "/ivp/ss/dpel", "dpel-set",
+        json!({
+            "dynamic_pel_settings": {
+                "enable": true,
+                "export_limit": true,
+                "limit_value_W": 2500.0_f64,
+                "enable_dynamic_limiting": false,
+            },
+            "filename": "site_settings",
+            "version": "00.00.01",
+        }),
+        Some(r#"{"dynamic_pel_settings":{"enable":false,"export_limit":false,"limit_value_W":2500.0},"filename":"site_settings","version":"00.00.01"}"#)
     )]
     #[case::export_limit(
         Command::ExportLimit(3000.0),
         "POST", "/ivp/ss/dpel", "dpel-set",
-        json!({"dynamic_pel_settings": {"limit_value_W": 3000.0_f64, "enable": false}})
+        json!({"dynamic_pel_settings": {"limit_value_W": 3000.0_f64, "enable": false}}),
+        None
     )]
     #[case::pv_limit(
         Command::PvLimit(percent(50)),
         "POST", "/ivp/sc/pvlimit", "dpel-set",
-        json!({"pv_limit_pct": 50_u8, "enable": false})
+        json!({"pv_limit_pct": 50_u8, "enable": false}),
+        None
     )]
     #[case::pv_enabled(
         Command::PvLimitEnabled(true),
         "POST", "/ivp/sc/pvlimit", "dpel-set",
-        json!({"pv_limit_pct": 100_u8, "enable": true})
+        json!({"pv_limit_pct": 100_u8, "enable": true}),
+        None
     )]
     #[case::inverter_off(
         Command::InverterPower { serial: SERIAL.to_owned(), on: false },
         "PUT", "/ivp/mod/553648384/mode/power", "set-power-on",
-        json!({"length": 1_u8, "arr": [1_u8]})
+        json!({"length": 1_u8, "arr": [1_u8]}),
+        None
     )]
     #[case::panels_on(
         Command::Panels(true),
         "PUT", "/ivp/mod/553648384/mode/power", "set-power-on",
-        json!({"length": 1_u8, "arr": [0_u8]})
+        json!({"length": 1_u8, "arr": [0_u8]}),
+        None
     )]
     #[case::grid_profile(
         Command::GridProfile("AUS_B:1.2".to_owned()),
         "PUT", "/installer/agf/set_profile.json", "agf-set-profile",
-        json!({"selected_profile": "AUS_B:1.2"})
+        json!({"selected_profile": "AUS_B:1.2"}),
+        None
     )]
     #[tokio::test]
     async fn applies_commands(
@@ -540,9 +586,14 @@ mod tests {
         #[case] route: &str,
         #[case] reply: &str,
         #[case] body: Value,
+        #[case] dpel: Option<&str>,
     ) {
         let server = MockServer::start().await;
         mount_write(&server, verb, route, reply, body).await;
+        if let Some(stored) = dpel {
+            let response = ResponseTemplate::new(200).set_body_string(stored);
+            mount_get(&server, "/ivp/ss/dpel", response).await;
+        }
         mount_fixture_set(&server).await;
         let gateway = enumerate(envoy_for(&server))
             .await
