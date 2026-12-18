@@ -874,6 +874,45 @@ async fn debug_omits_credentials() {
     assert!(!debug.contains("sessionId"), "{debug}");
 }
 
+/// Delay the mock server adds to each response in the concurrency tests.
+const SLOW: Duration = Duration::from_millis(300);
+
+#[rstest]
+#[case::default(None, false)]
+#[case::two(Some(2), true)]
+#[tokio::test]
+async fn concurrent_requests_overlap_only_when_allowed(
+    #[case] limit: Option<usize>,
+    #[case] overlap: bool,
+) {
+    let server = MockServer::start().await;
+    mount_get(&server, "/x", ResponseTemplate::new(200).set_delay(SLOW)).await;
+    let builder = test_builder(&server);
+    let envoy = match limit {
+        Some(n) => builder.max_concurrent_requests(n),
+        None => builder,
+    }
+    .build()
+    .expect("test Envoy builds");
+
+    let start = Instant::now();
+    let results = tokio::join!(envoy.get_text("/x"), envoy.get_text("/x"));
+    let elapsed = start.elapsed();
+
+    assert!(results.0.is_ok() && results.1.is_ok(), "{results:?}");
+    assert_eq!(elapsed < SLOW.saturating_mul(2), overlap, "{elapsed:?}");
+}
+
+#[test]
+fn zero_concurrent_requests_rejected() {
+    let result = Envoy::builder()
+        .host("envoy.local")
+        .max_concurrent_requests(0)
+        .build();
+
+    assert!(matches!(result, Err(Error::InvalidInput(_))), "{result:?}");
+}
+
 #[test]
 fn token_store_requires_provider() {
     let result = Envoy::builder()

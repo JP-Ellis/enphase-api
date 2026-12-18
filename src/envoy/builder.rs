@@ -4,7 +4,7 @@ use alloc::sync::Arc;
 use core::time::Duration;
 
 use reqwest::{Client, Url};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, Semaphore};
 
 use crate::auth::{TokenProvider, TokenStore};
 use crate::envoy::{Auth, Envoy, Inner, Slot};
@@ -55,6 +55,8 @@ pub struct EnvoyBuilder {
     store: Option<Box<dyn TokenStore>>,
     /// Time before expiry at which a token is replaced.
     refresh_margin: Duration,
+    /// Most HTTP exchanges in flight at once.
+    max_concurrent_requests: usize,
 }
 
 impl Default for EnvoyBuilder {
@@ -66,6 +68,7 @@ impl Default for EnvoyBuilder {
             provider: None,
             store: None,
             refresh_margin: DEFAULT_REFRESH_MARGIN,
+            max_concurrent_requests: 1,
         }
     }
 }
@@ -130,6 +133,29 @@ impl EnvoyBuilder {
         self
     }
 
+    /// Allow at most `n` HTTP exchanges with the gateway at once. Defaults to 1.
+    ///
+    /// An exchange lasts from sending the request until its body is read,
+    /// and includes the `/auth/check_jwt` exchanges made to open a session.
+    /// A [live stream](crate::meters::Meters::stream) counts only until its
+    /// response headers arrive. Clones of the [`Envoy`] share the limit.
+    ///
+    /// The gateway is a small device that can stall or reboot under many
+    /// concurrent connections, so raise this with care.
+    ///
+    /// # Arguments
+    ///
+    /// * `n` - Most exchanges in flight at once; must be at least 1.
+    ///
+    /// # Returns
+    ///
+    /// The builder.
+    #[inline]
+    pub const fn max_concurrent_requests(mut self, n: usize) -> Self {
+        self.max_concurrent_requests = n;
+        self
+    }
+
     /// Build the [`Envoy`] handle.
     ///
     /// # Errors
@@ -137,7 +163,7 @@ impl EnvoyBuilder {
     /// Returns [`Error::InvalidInput`] if no host or base URL was given, the
     /// host does not form a valid URL, the base URL carries credentials or a
     /// path other than `/`, or a token store was given without a token
-    /// provider. Returns [`Error::Transport`] if the default HTTP client
+    /// provider, or `max_concurrent_requests` is 0. Returns [`Error::Transport`] if the default HTTP client
     /// cannot be built.
     #[inline]
     pub fn build(self) -> Result<Envoy> {
@@ -166,6 +192,11 @@ impl EnvoyBuilder {
         if base_url.path() != "/" {
             return Err(Error::InvalidInput("base URL must have no path".to_owned()));
         }
+        if self.max_concurrent_requests == 0 {
+            return Err(Error::InvalidInput(
+                "max_concurrent_requests must be at least 1".to_owned(),
+            ));
+        }
         if self.store.is_some() && self.provider.is_none() {
             return Err(Error::InvalidInput(
                 "a token store requires a token provider".to_owned(),
@@ -186,6 +217,7 @@ impl EnvoyBuilder {
                 client,
                 base_url,
                 auth,
+                exchanges: Semaphore::new(self.max_concurrent_requests),
             }),
         })
     }
