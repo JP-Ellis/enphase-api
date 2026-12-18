@@ -15,6 +15,7 @@ mod cache;
 mod controls;
 mod discovery;
 mod dispatch;
+mod entity;
 mod payload;
 mod reachability;
 mod state;
