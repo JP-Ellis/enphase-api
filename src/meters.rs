@@ -338,8 +338,9 @@ impl Meters {
     ///
     /// Returns [`Error::Status`] for a non-success status (401 or 403 when
     /// the token's role is too low), [`Error::Decode`] when the response is
-    /// not `text/event-stream`, and a transport or authentication error if
-    /// the request cannot be made.
+    /// `text/html`, such as a login or error page, and a transport or
+    /// authentication error if the request cannot be made. Any other content
+    /// type, or none, is read as an event stream.
     #[inline]
     pub async fn stream(&self) -> Result<impl Stream<Item = Result<StreamFrame>> + Send + 'static> {
         let response = self
@@ -354,10 +355,10 @@ impl Meters {
                 .next()
                 .unwrap_or_default()
                 .trim();
-            if !essence.eq_ignore_ascii_case("text/event-stream") {
-                return Err(stream_error(format!(
-                    "expected text/event-stream, got `{essence}`"
-                )));
+            if essence.eq_ignore_ascii_case("text/html") {
+                return Err(stream_error(
+                    "expected an event stream, got an HTML page".to_owned(),
+                ));
             }
         }
         let state = FrameReader {
@@ -1199,22 +1200,27 @@ mod tests {
         assert_eq!(outcomes, ["ok", "ok", "ok"]);
     }
 
+    #[rstest]
+    #[case::html("text/html", false)]
+    #[case::html_upper_case_with_charset("Text/HTML; charset=utf-8", false)]
+    #[case::event_stream("text/event-stream", true)]
+    #[case::plain("text/plain", true)]
     #[tokio::test]
-    async fn stream_rejects_other_content_types() {
+    async fn stream_rejects_only_html(#[case] content_type: &str, #[case] accepted: bool) {
         let server = MockServer::start().await;
         mount_get(
             &server,
             "/stream/meter",
-            ResponseTemplate::new(200).set_body_raw(STREAM, "text/html"),
+            ResponseTemplate::new(200).set_body_raw(STREAM, content_type),
         )
         .await;
 
         let result = test_envoy(&server).meters().stream().await;
 
-        assert_eq!(
-            result.err().map(|error| error.to_string()),
-            Some("could not decode response from /stream/meter".to_owned())
-        );
+        let error = result.err().map(|error| error.to_string());
+        let expected =
+            (!accepted).then(|| "could not decode response from /stream/meter".to_owned());
+        assert_eq!(error, expected);
     }
 
     #[tokio::test]
