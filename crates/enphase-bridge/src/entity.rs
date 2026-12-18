@@ -351,6 +351,7 @@ pub fn entities(inverter_serials: &[String], export_limit_max: f64) -> Vec<Entit
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
+    use rstest::rstest;
 
     use crate::entity::{EntityKey, InverterKey, SiteKey, entities};
 
@@ -389,28 +390,19 @@ mod tests {
         );
     }
 
-    #[test]
-    fn from_path_rejects_malformed_serials() {
-        for path in [
-            "inverter//power",
-            "inverter/a+b/power",
-            "inverter/a#/power",
-            "inverter/a/b/power",
-            "inverter/a/other",
-            "unknown",
-        ] {
-            assert_eq!(EntityKey::from_path(path), None, "{path}");
-        }
-        assert_eq!(
-            EntityKey::from_path("inverter/x/output"),
-            Some(EntityKey::Inverter {
-                serial: "x".into(),
-                key: InverterKey::Output
-            })
-        );
-        assert_eq!(
-            EntityKey::from_path("panels"),
-            Some(EntityKey::Site(SiteKey::Panels))
-        );
+    #[rstest]
+    #[case::empty_serial("inverter//power", None)]
+    #[case::plus_in_serial("inverter/a+b/power", None)]
+    #[case::hash_in_serial("inverter/a#/power", None)]
+    #[case::extra_segment("inverter/a/b/power", None)]
+    #[case::unknown_leaf("inverter/a/other", None)]
+    #[case::unknown_site("unknown", None)]
+    #[case::inverter_output(
+        "inverter/x/output",
+        Some(EntityKey::Inverter { serial: "x".into(), key: InverterKey::Output })
+    )]
+    #[case::site_panels("panels", Some(EntityKey::Site(SiteKey::Panels)))]
+    fn from_path_matches_exactly(#[case] path: &str, #[case] expected: Option<EntityKey>) {
+        assert_eq!(EntityKey::from_path(path), expected);
     }
 }
