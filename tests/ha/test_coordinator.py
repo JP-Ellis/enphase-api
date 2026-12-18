@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from unittest.mock import patch
 
 import pytest
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -87,13 +86,14 @@ async def test_auth_failure_starts_reauth(
     server.clear()
     mount_envoy(default_status=401)
 
-    # The reauth step arrives with the reauth flow, so observe the request for it.
-    with patch.object(
-        MockConfigEntry, "async_start_reauth_if_available"
-    ) as start_reauth:
-        await entry.runtime_data.async_refresh()
+    await entry.runtime_data.async_refresh()
 
-    start_reauth.assert_called_once()
+    flows = hass.config_entries.flow.async_progress()
+    assert [
+        flow["context"]["entry_id"]
+        for flow in flows
+        if flow["context"]["source"] == SOURCE_REAUTH
+    ] == [entry.entry_id]
 
 
 @pytest.mark.parametrize(

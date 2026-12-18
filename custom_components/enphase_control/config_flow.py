@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 import probatio as vol
@@ -13,8 +14,14 @@ from enphase_control import (
     EnphaseError,
 )
 from enphase_control import ConnectionError as EnphaseConnectionError
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
+from homeassistant.core import callback
 
 from . import build_auth
 from .const import (
@@ -22,10 +29,15 @@ from .const import (
     AUTH_TOKEN,
     AUTH_TOKEN_FILE,
     CONF_AUTH_METHOD,
+    CONF_EXPORT_LIMIT_MAX,
+    CONF_POLL_INTERVAL,
     CONF_SERIAL,
     CONF_TOKEN,
     CONF_TOKEN_FILE,
+    DEFAULT_EXPORT_LIMIT_MAX,
+    DEFAULT_POLL_INTERVAL,
     DOMAIN,
+    MIN_POLL_INTERVAL,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -48,6 +60,12 @@ class EnphaseControlConfigFlow(ConfigFlow, domain=DOMAIN):
         self._host = ""
         self._serial = ""
         self._data: dict[str, str] = {}
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        """Return the options flow of an entry."""
+        return EnphaseControlOptionsFlow()
 
     # MARK: Steps
 
@@ -121,7 +139,75 @@ class EnphaseControlConfigFlow(ConfigFlow, domain=DOMAIN):
             return self._create_entry()
         return self.async_show_form(step_id="owner_token")
 
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """Ask again for the secrets of the entry's auth method."""
+        method = entry_data[CONF_AUTH_METHOD]
+        return await getattr(self, f"async_step_reauth_{method}")()
+
+    async def async_step_reauth_enlighten(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Collect new Enlighten credentials."""
+        return await self._reauth_step(
+            AUTH_ENLIGHTEN,
+            {vol.Required(CONF_USERNAME): str, vol.Required(CONF_PASSWORD): str},
+            user_input,
+        )
+
+    async def async_step_reauth_token(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Collect a new pasted token."""
+        return await self._reauth_step(
+            AUTH_TOKEN, {vol.Required(CONF_TOKEN): str}, user_input
+        )
+
+    async def async_step_reauth_token_file(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Collect the token file path, to refresh the file or change the path."""
+        return await self._reauth_step(
+            AUTH_TOKEN_FILE, {vol.Required(CONF_TOKEN_FILE): str}, user_input
+        )
+
     # MARK: Helpers
+
+    async def _reauth_step(
+        self,
+        method: str,
+        schema: dict[Any, Any],
+        user_input: dict[str, Any] | None,
+    ) -> ConfigFlowResult:
+        entry = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data = {
+                **entry.data,
+                **{key: user_input[key] for key in _METHOD_FIELDS[method]},
+            }
+            error, _ = await self._validate(data)
+            if error is None:
+                # The gateway behind the host must still be the entry's own.
+                try:
+                    info = await (
+                        await Controller.connect(data[CONF_HOST])
+                    ).device_info()
+                except EnphaseError:
+                    error = "cannot_connect"
+                else:
+                    await self.async_set_unique_id(info.serial)
+                    self._abort_if_unique_id_mismatch()
+                    return self.async_update_reload_and_abort(
+                        entry, data_updates=user_input
+                    )
+            errors["base"] = error
+        return self.async_show_form(
+            step_id=f"reauth_{method}",
+            data_schema=vol.Schema(schema),
+            errors=errors,
+        )
 
     async def _credentials_step(
         self,
@@ -178,3 +264,30 @@ class EnphaseControlConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def _create_entry(self) -> ConfigFlowResult:
         return self.async_create_entry(title=f"Envoy {self._serial}", data=self._data)
+
+
+class EnphaseControlOptionsFlow(OptionsFlow):
+    """Tune the poll interval and the export-limit maximum."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Collect the options."""
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+        options = self.config_entry.options
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_POLL_INTERVAL,
+                    default=options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL),
+                ): vol.All(int, vol.Range(min=MIN_POLL_INTERVAL)),
+                vol.Required(
+                    CONF_EXPORT_LIMIT_MAX,
+                    default=options.get(
+                        CONF_EXPORT_LIMIT_MAX, DEFAULT_EXPORT_LIMIT_MAX
+                    ),
+                ): vol.All(int, vol.Range(min=1)),
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema)

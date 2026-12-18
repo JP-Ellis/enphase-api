@@ -4,16 +4,19 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import TYPE_CHECKING
+from unittest.mock import patch
 
 import pytest
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_TOKEN
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from conftest import load_fixture, make_jwt
 from custom_components.enphase_control.const import (
     CONF_AUTH_METHOD,
+    CONF_EXPORT_LIMIT_MAX,
+    CONF_POLL_INTERVAL,
     CONF_SERIAL,
     CONF_TOKEN_FILE,
     DOMAIN,
@@ -193,3 +196,111 @@ async def test_remove_entry_deletes_token_file(
     await hass.config_entries.async_remove(entry.entry_id)
 
     assert not token_path.exists()
+
+
+async def _reauth(hass: HomeAssistant, host: str, old_jwt: str) -> MockConfigEntry:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=SERIAL,
+        data={
+            CONF_HOST: host,
+            CONF_SERIAL: SERIAL,
+            CONF_AUTH_METHOD: "token",
+            CONF_TOKEN: old_jwt,
+        },
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+async def test_reauth_updates_token(
+    hass: HomeAssistant, envoy_server: HTTPServer, fixture_jwt: str
+) -> None:
+    entry = await _reauth(hass, envoy_server.url_for(""), make_jwt(exp=1))
+    new_jwt = make_jwt(aud=SERIAL)
+
+    result = await entry.start_reauth_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reauth_token"
+
+    with patch.object(
+        hass.config_entries, "async_reload", wraps=hass.config_entries.async_reload
+    ) as reload:
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_TOKEN: new_jwt}
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert entry.data[CONF_TOKEN] == new_jwt
+    reload.assert_called_once_with(entry.entry_id)
+
+
+async def test_reauth_rejects_invalid_token(
+    hass: HomeAssistant,
+    httpserver: HTTPServer,
+    mount_envoy: MountEnvoy,
+    fixture_jwt: str,
+) -> None:
+    mount_envoy(default_status=401)
+    entry = await _reauth(hass, httpserver.url_for(""), fixture_jwt)
+
+    result = await entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_TOKEN: fixture_jwt}
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_auth"}
+
+
+async def test_reauth_aborts_for_a_different_gateway(
+    hass: HomeAssistant, envoy_server: HTTPServer, fixture_jwt: str
+) -> None:
+    entry = await _reauth(hass, envoy_server.url_for(""), fixture_jwt)
+    hass.config_entries.async_update_entry(entry, unique_id="999999999999")
+
+    result = await entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_TOKEN: fixture_jwt}
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "unique_id_mismatch"
+
+
+async def test_options_flow_saves_values(
+    hass: HomeAssistant, envoy_server: HTTPServer, fixture_jwt: str
+) -> None:
+    entry = await _reauth(hass, envoy_server.url_for(""), fixture_jwt)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_POLL_INTERVAL: 60, CONF_EXPORT_LIMIT_MAX: 3000}
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {CONF_POLL_INTERVAL: 60, CONF_EXPORT_LIMIT_MAX: 3000}
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        pytest.param(
+            {CONF_POLL_INTERVAL: 5, CONF_EXPORT_LIMIT_MAX: 5000}, id="interval"
+        ),
+        pytest.param({CONF_POLL_INTERVAL: 30, CONF_EXPORT_LIMIT_MAX: 0}, id="limit"),
+    ],
+)
+async def test_options_flow_rejects_out_of_range(
+    hass: HomeAssistant,
+    envoy_server: HTTPServer,
+    fixture_jwt: str,
+    values: dict[str, int],
+) -> None:
+    entry = await _reauth(hass, envoy_server.url_for(""), fixture_jwt)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    with pytest.raises(InvalidData):
+        await hass.config_entries.options.async_configure(result["flow_id"], values)

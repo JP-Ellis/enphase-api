@@ -42,6 +42,28 @@
       "owner_token": {
         "title": "Owner token",
         "description": "This token has the owner role. The Envoy accepts only the PV production limit from an owner token. The panel switch, export limit and grid profile need an installer token. Continue to add the Envoy anyway."
+      },
+      "reauth_enlighten": {
+        "title": "Sign in again",
+        "description": "The Envoy or Enlighten rejected the saved credentials. Enter the Enlighten account that owns this Envoy.",
+        "data": {
+          "username": "Email",
+          "password": "Password"
+        }
+      },
+      "reauth_token": {
+        "title": "Sign in again",
+        "description": "The Envoy rejected the saved token. Paste a new Envoy access token.",
+        "data": {
+          "token": "Token"
+        }
+      },
+      "reauth_token_file": {
+        "title": "Sign in again",
+        "description": "The Envoy rejected the token in the saved file. Refresh the contents of the file, or enter a different path, then submit.",
+        "data": {
+          "token_file": "Token file path"
+        }
       }
     },
     "error": {
@@ -51,7 +73,9 @@
       "unknown": "Unexpected error."
     },
     "abort": {
-      "already_configured": "This Envoy is already configured."
+      "already_configured": "This Envoy is already configured.",
+      "reauth_successful": "Re-authentication succeeded.",
+      "unique_id_mismatch": "These credentials belong to a different Envoy."
     }
   },
   "issues": {
@@ -77,6 +101,17 @@
     "select": {
       "grid_profile": {
         "name": "Grid profile"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Envoy options",
+        "data": {
+          "poll_interval": "Poll interval (seconds, at least 10)",
+          "export_limit_max": "Maximum export limit (W)"
+        }
       }
     }
   }
