@@ -6,7 +6,7 @@ LiveStatus {
     connection: Some(
         LiveConnection {
             mqtt_state: Some(
-                "connected",
+                "disconnected",
             ),
             prov_state: Some(
                 "configured",
@@ -15,7 +15,7 @@ LiveStatus {
                 "ok",
             ),
             sc_stream: Some(
-                "enabled",
+                "disabled",
             ),
             sc_debug: Some(
                 "disabled",
@@ -25,7 +25,7 @@ LiveStatus {
     meters: Some(
         LiveValues {
             last_update: Some(
-                1686081089,
+                1797554083,
             ),
             soc: Some(
                 0,
@@ -45,10 +45,10 @@ LiveStatus {
             pv: Some(
                 LivePower {
                     agg_p_mw: Some(
-                        29212,
+                        2312930,
                     ),
                     agg_s_mva: Some(
-                        248309,
+                        2320226,
                     ),
                 },
             ),
@@ -58,27 +58,27 @@ LiveStatus {
                         0,
                     ),
                     agg_s_mva: Some(
-                        0,
+                        -6561,
                     ),
                 },
             ),
             grid: Some(
                 LivePower {
                     agg_p_mw: Some(
-                        340582,
+                        -7302,
                     ),
                     agg_s_mva: Some(
-                        934790,
+                        -1285079,
                     ),
                 },
             ),
             load: Some(
                 LivePower {
                     agg_p_mw: Some(
-                        369794,
+                        2305628,
                     ),
                     agg_s_mva: Some(
-                        1183099,
+                        1028586,
                     ),
                 },
             ),
@@ -97,30 +97,22 @@ LiveStatus {
     tasks: Some(
         LiveTasks {
             task_id: Some(
-                1813978567,
+                0,
             ),
             timestamp: Some(
-                1685743309,
+                0,
             ),
         },
     ),
     counters: {
-        "MqttClient_connect": 117899,
-        "MqttClient_connect_Err": 115608,
-        "MqttClient_connect_err": 115608,
-        "MqttClient_create": 117899,
-        "MqttClient_live_debug": 653,
-        "MqttClient_msgarrvd": 822,
-        "MqttClient_publish": 280675,
-        "MqttClient_respond": 805,
-        "MqttClient_setCallbacks": 117899,
-        "MqttClient_subscribe": 2291,
-        "SSL_Keys_Create": 117899,
-        "main_CfgChanged": 1,
-        "main_CfgLoad": 1,
-        "main_taskUpdate": 9,
-        "rest_Status": 71872,
-        "sc_SendStreamCtrl": 1050,
-        "sc_hdlDataPub": 282509,
+        "MqttClient_connect": 305,
+        "MqttClient_connect_Err": 304,
+        "MqttClient_connect_err": 304,
+        "MqttClient_create": 305,
+        "MqttClient_setCallbacks": 305,
+        "SSL_Keys_Create": 305,
+        "main_CfgChanged": 2,
+        "main_CfgLoad": 3,
+        "rest_Status": 9,
     },
 }

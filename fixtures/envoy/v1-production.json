@@ -1,5 +1,17 @@
 {
   "name": "v1-production",
   "status_code": 200,
-  "body": "{\"wattHoursToday\":21674,\"wattHoursSevenDays\":719543,\"wattHoursLifetime\":1608587,\"wattsNow\":227}\n"
+  "headers": [
+    "HTTP/1.1 200 OK\r",
+    "Server: openresty/VERSION_REMOVED\r",
+    "Date: Mon, 01 Jan 2024 00:00:00 GMT\r",
+    "Content-Type: application/json\r",
+    "Content-Length: 103\r",
+    "Connection: keep-alive\r",
+    "Strict-Transport-Security: max-age=63072000; includeSubdomains\r",
+    "X-Frame-Options: DENY\r",
+    "X-Content-Type-Options: nosniff\r",
+    "\r"
+  ],
+  "body": "{\n  \"wattHoursToday\": 0,\n  \"wattHoursSevenDays\": 0,\n  \"wattHoursLifetime\": 18268571,\n  \"wattsNow\": 0\n}\n"
 }

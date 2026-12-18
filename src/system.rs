@@ -248,7 +248,7 @@ impl From<WireEnvoyInfo> for Info {
     fn from(info: WireEnvoyInfo) -> Self {
         Self {
             serial: info.device.sn,
-            part_number: info.device.on,
+            part_number: info.device.pn,
             software_version: info.device.software,
             api_version: info.device.apiver,
             web_tokens: info.web_tokens,
@@ -257,7 +257,7 @@ impl From<WireEnvoyInfo> for Info {
                 .into_iter()
                 .map(|package| Package {
                     name: package.name,
-                    part_number: package.on,
+                    part_number: package.pn,
                     version: package.version,
                     build: package.build,
                 })
@@ -863,7 +863,7 @@ struct WireDevice {
     /// Serial number.
     sn: String,
     /// Part number.
-    on: String,
+    pn: String,
     /// Firmware version.
     software: String,
     /// API version.
@@ -877,7 +877,7 @@ struct WirePackage {
     #[serde(rename = "@name")]
     name: Option<String>,
     /// Part number.
-    on: Option<String>,
+    pn: Option<String>,
     /// Version.
     version: Option<String>,
     /// Build.

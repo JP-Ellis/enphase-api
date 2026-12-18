@@ -917,7 +917,7 @@ mod tests {
 
     #[rstest::rstest]
     #[case::given(Some("999999999999"), "999999999999")]
-    #[case::read_from_info(None, "122125067699")]
+    #[case::read_from_info(None, "121212121212")]
     #[tokio::test]
     async fn gateway_serial_prefers_the_argument(
         #[case] given: Option<&str>,

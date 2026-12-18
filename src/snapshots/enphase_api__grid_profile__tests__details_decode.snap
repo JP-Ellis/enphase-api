@@ -4,12 +4,248 @@ expression: decoded
 ---
 ProfileDetails {
     profile_id: Some(
-        "G99-1-6:2020 UK:1.2.10",
+        "AS/NZS 4777.2: 2020 Australia A Region:1.3.9",
     ),
     error: None,
     languages: {
         "en": DetailsLanguage {
             groups: {
+                "dc_current_injection": ParameterGroup {
+                    label: Some(
+                        "DC Current Injection",
+                    ),
+                    parameters: {},
+                },
+                "external_ac_disconnect_relay": ParameterGroup {
+                    label: Some(
+                        "External AC disconnect relay",
+                    ),
+                    parameters: {
+                        "external_ac_disconnect_relay_enabled": Parameter {
+                            label: Some(
+                                "External AC disconnect relay enabled",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "Yes",
+                            ),
+                            units: None,
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "reconnect_delay": Parameter {
+                            label: Some(
+                                "Reconnect delay",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "10,000",
+                            ),
+                            units: Some(
+                                "ms",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                    },
+                },
+                "frequency_limits": ParameterGroup {
+                    label: Some(
+                        "Frequency limits",
+                    ),
+                    parameters: {
+                        "fast_over_frequency_limit": Parameter {
+                            label: Some(
+                                "Over frequency limit",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "52.00",
+                            ),
+                            units: Some(
+                                "Hz",
+                            ),
+                            table: Some(
+                                "Over frequency disconnect",
+                            ),
+                            row: Some(
+                                "Limit",
+                            ),
+                            column: Some(
+                                "Magnitude",
+                            ),
+                        },
+                        "fast_over_frequency_trip_time": Parameter {
+                            label: Some(
+                                "Over frequency trip time",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "200",
+                            ),
+                            units: Some(
+                                "ms",
+                            ),
+                            table: Some(
+                                "Over frequency disconnect",
+                            ),
+                            row: Some(
+                                "Limit",
+                            ),
+                            column: Some(
+                                "Time",
+                            ),
+                        },
+                        "fast_under_frequency": Parameter {
+                            label: Some(
+                                "Under frequency limit",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "47.00",
+                            ),
+                            units: Some(
+                                "Hz",
+                            ),
+                            table: Some(
+                                "Under frequency disconnect",
+                            ),
+                            row: Some(
+                                "Limit",
+                            ),
+                            column: Some(
+                                "Magnitude",
+                            ),
+                        },
+                        "fast_under_frequency_trip_time": Parameter {
+                            label: Some(
+                                "Under frequency trip time",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "2,000",
+                            ),
+                            units: Some(
+                                "ms",
+                            ),
+                            table: Some(
+                                "Under frequency disconnect",
+                            ),
+                            row: Some(
+                                "Limit",
+                            ),
+                            column: Some(
+                                "Time",
+                            ),
+                        },
+                        "frequency_variation_limit": Parameter {
+                            label: Some(
+                                "Frequency variation limit",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "4.1",
+                            ),
+                            units: Some(
+                                "Hz/s",
+                            ),
+                            table: Some(
+                                "Loss of mains",
+                            ),
+                            row: Some(
+                                "Frequency variation",
+                            ),
+                            column: Some(
+                                "Rate",
+                            ),
+                        },
+                        "frequency_variation_trip_time": Parameter {
+                            label: Some(
+                                "Frequency variation trip time",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "250",
+                            ),
+                            units: Some(
+                                "ms",
+                            ),
+                            table: Some(
+                                "Loss of mains",
+                            ),
+                            row: Some(
+                                "Frequency variation",
+                            ),
+                            column: Some(
+                                "Time",
+                            ),
+                        },
+                        "reconnect_ac_frequency_high": Parameter {
+                            label: Some(
+                                "Reconnect AC frequency high",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "50.15",
+                            ),
+                            units: Some(
+                                "Hz",
+                            ),
+                            table: Some(
+                                "Reconnect frequency",
+                            ),
+                            row: Some(
+                                "High",
+                            ),
+                            column: Some(
+                                "Magnitude",
+                            ),
+                        },
+                        "reconnect_ac_frequency_low": Parameter {
+                            label: Some(
+                                "Reconnect AC frequency low",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "47.50",
+                            ),
+                            units: Some(
+                                "Hz",
+                            ),
+                            table: Some(
+                                "Reconnect frequency",
+                            ),
+                            row: Some(
+                                "Low",
+                            ),
+                            column: Some(
+                                "Magnitude",
+                            ),
+                        },
+                    },
+                },
                 "grid_specification": ParameterGroup {
                     label: Some(
                         "Grid Specification",
@@ -51,11 +287,1056 @@ ProfileDetails {
                         },
                     },
                 },
+                "islanding_detection": ParameterGroup {
+                    label: Some(
+                        "Islanding detection",
+                    ),
+                    parameters: {
+                        "anti_islanding_disconnect_time": Parameter {
+                            label: Some(
+                                "Anti-islanding threshold trip time",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "2,000",
+                            ),
+                            units: Some(
+                                "ms",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "enable_islanding_detection": Parameter {
+                            label: Some(
+                                "Islanding detection enabled",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "Yes",
+                            ),
+                            units: None,
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                    },
+                },
+                "loss_of_phase_detection": ParameterGroup {
+                    label: Some(
+                        "Loss of Phase Detection",
+                    ),
+                    parameters: {
+                        "lop_enabled": Parameter {
+                            label: Some(
+                                "Loss of phase detection enabled",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "Yes",
+                            ),
+                            units: None,
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                    },
+                },
+                "over_frequency_power_limit": ParameterGroup {
+                    label: Some(
+                        "Over frequency power limit",
+                    ),
+                    parameters: {
+                        "disable_minimum_power_limit_during_over_frequency_condition": Parameter {
+                            label: Some(
+                                "Hysteresis",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "Yes",
+                            ),
+                            units: None,
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "enable_over_frequency_power_limit": Parameter {
+                            label: Some(
+                                "Over frequency power limit enabled",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "Yes",
+                            ),
+                            units: None,
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "over_frequency_power_limit_delay_time": Parameter {
+                            label: Some(
+                                "Ramp up delay time",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "20.0",
+                            ),
+                            units: Some(
+                                "s",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "over_frequency_power_limit_ramp_down_rate": Parameter {
+                            label: Some(
+                                "Ramp down rate",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "57.14",
+                            ),
+                            units: Some(
+                                "%/Hz",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "over_frequency_power_limit_ramp_up_frequency_high": Parameter {
+                            label: Some(
+                                "Ramp up frequency (max)",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "50.15",
+                            ),
+                            units: Some(
+                                "Hz",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "over_frequency_power_limit_ramp_up_frequency_low": Parameter {
+                            label: Some(
+                                "Ramp up frequency (min)",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "49.85",
+                            ),
+                            units: Some(
+                                "Hz",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "over_frequency_power_limit_ramp_up_rate_high": Parameter {
+                            label: Some(
+                                "Ramp up rate",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "0.278",
+                            ),
+                            units: Some(
+                                "%/s",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "over_frequency_power_limit_ramp_up_rate_low": Parameter {
+                            label: Some(
+                                "Ramp up rate (low)",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "0.278",
+                            ),
+                            units: Some(
+                                "%/s",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "over_frequency_power_limit_start_delay": Parameter {
+                            label: Some(
+                                "Start delay",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "0.0",
+                            ),
+                            units: Some(
+                                "ms",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "over_frequency_power_limit_start_frequency": Parameter {
+                            label: Some(
+                                "Start frequency",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "50.25",
+                            ),
+                            units: Some(
+                                "Hz",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                    },
+                },
+                "over_voltage_power_limit": ParameterGroup {
+                    label: Some(
+                        "Over voltage power limit",
+                    ),
+                    parameters: {
+                        "enable_over_voltage_power_limit": Parameter {
+                            label: Some(
+                                "Over voltage power limit enabled",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "Yes",
+                            ),
+                            units: None,
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "over_voltage_power_limit_end_voltage": Parameter {
+                            label: Some(
+                                "Over voltage power limit end voltage",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "260.0",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: Some(
+                                "Power",
+                            ),
+                            row: Some(
+                                "End",
+                            ),
+                            column: Some(
+                                "Voltage",
+                            ),
+                        },
+                        "over_voltage_power_limit_minimum_power": Parameter {
+                            label: Some(
+                                "Over voltage power limit minimum power",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "20.0",
+                            ),
+                            units: Some(
+                                "%W",
+                            ),
+                            table: Some(
+                                "Power",
+                            ),
+                            row: Some(
+                                "End",
+                            ),
+                            column: Some(
+                                "% WMax",
+                            ),
+                        },
+                        "over_voltage_power_limit_start_power": Parameter {
+                            label: Some(
+                                "Over voltage power limit start power",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "100.0",
+                            ),
+                            units: Some(
+                                "%W",
+                            ),
+                            table: Some(
+                                "Power",
+                            ),
+                            row: Some(
+                                "Start",
+                            ),
+                            column: Some(
+                                "% WMax",
+                            ),
+                        },
+                        "over_voltage_power_limit_start_voltage": Parameter {
+                            label: Some(
+                                "Over voltage power limit start voltage",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "253.0",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: Some(
+                                "Power",
+                            ),
+                            row: Some(
+                                "Start",
+                            ),
+                            column: Some(
+                                "Voltage",
+                            ),
+                        },
+                    },
+                },
+                "phase_imbalance_management": ParameterGroup {
+                    label: Some(
+                        "Phase Imbalance Management",
+                    ),
+                    parameters: {
+                        "pim_enabled": Parameter {
+                            label: Some(
+                                "Phase imbalance management enabled",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "Yes",
+                            ),
+                            units: None,
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "pim_response_time": Parameter {
+                            label: Some(
+                                "Imbalance response time",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "10,000",
+                            ),
+                            units: Some(
+                                "ms",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "pim_threshold": Parameter {
+                            label: Some(
+                                "Imbalance threshold",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "21.7",
+                            ),
+                            units: Some(
+                                "A",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                    },
+                },
+                "ramp_rates": ParameterGroup {
+                    label: Some(
+                        "Ramp Rates",
+                    ),
+                    parameters: {
+                        "reconnect_power_ramp_up_rate": Parameter {
+                            label: Some(
+                                "Soft-start ramp rate",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "0.28",
+                            ),
+                            units: Some(
+                                "%/s",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                    },
+                },
+                "reconnect": ParameterGroup {
+                    label: Some(
+                        "Reconnect",
+                    ),
+                    parameters: {
+                        "enable_reconnect_on_anti_islanding_trip": Parameter {
+                            label: Some(
+                                "Apply limits after anti-islanding trip",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "Yes",
+                            ),
+                            units: None,
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "enable_reconnect_on_frequency_trip": Parameter {
+                            label: Some(
+                                "Apply limits after frequency trip",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "Yes",
+                            ),
+                            units: None,
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "enable_reconnect_on_rate_of_change_of_frequency_trip": Parameter {
+                            label: Some(
+                                "Apply limits after rate of change of frequency trip",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "Yes",
+                            ),
+                            units: None,
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "enable_reconnect_on_voltage_trip": Parameter {
+                            label: Some(
+                                "Apply limits after voltage trip",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "Yes",
+                            ),
+                            units: None,
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "long_term_reconnect_time": Parameter {
+                            label: Some(
+                                "Anti-islanding reconnect time (long)",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "60",
+                            ),
+                            units: Some(
+                                "s",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "reconnect_ac_trip_time": Parameter {
+                            label: Some(
+                                "Start / Reconnect time",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "60",
+                            ),
+                            units: Some(
+                                "s",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                    },
+                },
+                "under_frequency_charge_limit": ParameterGroup {
+                    label: Some(
+                        "Under frequency charge limit",
+                    ),
+                    parameters: {
+                        "disable_minimum_power_limit_during_under_frequency_condition": Parameter {
+                            label: Some(
+                                "Hysteresis",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "Yes",
+                            ),
+                            units: None,
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "enable_under_frequency_charge_limit": Parameter {
+                            label: Some(
+                                "Under frequency charge limit enabled",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "Yes",
+                            ),
+                            units: None,
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "under_frequency_charge_limit_delay_time": Parameter {
+                            label: Some(
+                                "Ramp up delay time",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "20.0",
+                            ),
+                            units: Some(
+                                "s",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "under_frequency_charge_limit_ramp_down_rate": Parameter {
+                            label: Some(
+                                "Ramp down rate",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "200.00",
+                            ),
+                            units: Some(
+                                "%/Hz",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "under_frequency_charge_limit_ramp_up_frequency_max": Parameter {
+                            label: Some(
+                                "Ramp up frequency (max)",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "49.85",
+                            ),
+                            units: Some(
+                                "Hz",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "under_frequency_charge_limit_ramp_up_frequency_min": Parameter {
+                            label: Some(
+                                "Ramp up frequency (min)",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "49.85",
+                            ),
+                            units: Some(
+                                "Hz",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "under_frequency_charge_limit_ramp_up_rate_high": Parameter {
+                            label: Some(
+                                "Ramp up rate",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "0.278",
+                            ),
+                            units: Some(
+                                "%/s",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "under_frequency_charge_limit_ramp_up_rate_low": Parameter {
+                            label: Some(
+                                "Ramp up rate (low)",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "0.278",
+                            ),
+                            units: Some(
+                                "%/s",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "under_frequency_charge_limit_start_delay": Parameter {
+                            label: Some(
+                                "Start delay",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "0.0",
+                            ),
+                            units: Some(
+                                "ms",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "under_frequency_charge_limit_start_frequency": Parameter {
+                            label: Some(
+                                "Start frequency",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "49.75",
+                            ),
+                            units: Some(
+                                "Hz",
+                            ),
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                    },
+                },
+                "under_voltage_charge_limit": ParameterGroup {
+                    label: Some(
+                        "Under voltage charge limit",
+                    ),
+                    parameters: {
+                        "enable_under_voltage_charge_limit": Parameter {
+                            label: Some(
+                                "Under voltage charge limit enabled",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "Yes",
+                            ),
+                            units: None,
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "under_voltage_charge_limit_end_voltage": Parameter {
+                            label: Some(
+                                "Under voltage charge limit end voltage",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "207.0",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: Some(
+                                "Power",
+                            ),
+                            row: Some(
+                                "End",
+                            ),
+                            column: Some(
+                                "Voltage",
+                            ),
+                        },
+                        "under_voltage_charge_limit_minimum_power": Parameter {
+                            label: Some(
+                                "Under voltage charge limit minimum power",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "20.0",
+                            ),
+                            units: Some(
+                                "%W",
+                            ),
+                            table: Some(
+                                "Power",
+                            ),
+                            row: Some(
+                                "End",
+                            ),
+                            column: Some(
+                                "% WChaMax",
+                            ),
+                        },
+                        "under_voltage_charge_limit_start_power": Parameter {
+                            label: Some(
+                                "Under voltage charge limit start power",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "100.0",
+                            ),
+                            units: Some(
+                                "%W",
+                            ),
+                            table: Some(
+                                "Power",
+                            ),
+                            row: Some(
+                                "Start",
+                            ),
+                            column: Some(
+                                "% WChaMax",
+                            ),
+                        },
+                        "under_voltage_charge_limit_start_voltage": Parameter {
+                            label: Some(
+                                "Under voltage charge limit start voltage",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "215.0",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: Some(
+                                "Power",
+                            ),
+                            row: Some(
+                                "Start",
+                            ),
+                            column: Some(
+                                "Voltage",
+                            ),
+                        },
+                    },
+                },
+                "volt_var": ParameterGroup {
+                    label: Some(
+                        "Volt/Var",
+                    ),
+                    parameters: {
+                        "enable_volt_var": Parameter {
+                            label: Some(
+                                "Volt/Var enabled",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "Yes",
+                            ),
+                            units: None,
+                            table: None,
+                            row: None,
+                            column: None,
+                        },
+                        "var_1": Parameter {
+                            label: Some(
+                                "Var 1",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "44.0",
+                            ),
+                            units: Some(
+                                "%VA",
+                            ),
+                            table: Some(
+                                "Point",
+                            ),
+                            row: Some(
+                                "Point 1",
+                            ),
+                            column: Some(
+                                "% VAMax",
+                            ),
+                        },
+                        "var_2": Parameter {
+                            label: Some(
+                                "Var 2",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "0.0",
+                            ),
+                            units: Some(
+                                "%VA",
+                            ),
+                            table: Some(
+                                "Point",
+                            ),
+                            row: Some(
+                                "Point 2",
+                            ),
+                            column: Some(
+                                "% VAMax",
+                            ),
+                        },
+                        "var_3": Parameter {
+                            label: Some(
+                                "Var 3",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "0.0",
+                            ),
+                            units: Some(
+                                "%VA",
+                            ),
+                            table: Some(
+                                "Point",
+                            ),
+                            row: Some(
+                                "Point 3",
+                            ),
+                            column: Some(
+                                "% VAMax",
+                            ),
+                        },
+                        "var_4": Parameter {
+                            label: Some(
+                                "Var 4",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "-60.0",
+                            ),
+                            units: Some(
+                                "%VA",
+                            ),
+                            table: Some(
+                                "Point",
+                            ),
+                            row: Some(
+                                "Point 4",
+                            ),
+                            column: Some(
+                                "% VAMax",
+                            ),
+                        },
+                        "voltage_1": Parameter {
+                            label: Some(
+                                "Voltage 1",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "207.00",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: Some(
+                                "Point",
+                            ),
+                            row: Some(
+                                "Point 1",
+                            ),
+                            column: Some(
+                                "Voltage",
+                            ),
+                        },
+                        "voltage_2": Parameter {
+                            label: Some(
+                                "Voltage 2",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "220.00",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: Some(
+                                "Point",
+                            ),
+                            row: Some(
+                                "Point 2",
+                            ),
+                            column: Some(
+                                "Voltage",
+                            ),
+                        },
+                        "voltage_3": Parameter {
+                            label: Some(
+                                "Voltage 3",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "240.00",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: Some(
+                                "Point",
+                            ),
+                            row: Some(
+                                "Point 3",
+                            ),
+                            column: Some(
+                                "Voltage",
+                            ),
+                        },
+                        "voltage_4": Parameter {
+                            label: Some(
+                                "Voltage 4",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "258.00",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: Some(
+                                "Point",
+                            ),
+                            row: Some(
+                                "Point 4",
+                            ),
+                            column: Some(
+                                "Voltage",
+                            ),
+                        },
+                    },
+                },
                 "voltage_limits": ParameterGroup {
                     label: Some(
                         "Voltage limits",
                     ),
                     parameters: {
+                        "average_over_voltage": Parameter {
+                            label: Some(
+                                "Average over voltage",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "258.00",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: Some(
+                                "Over voltage disconnect",
+                            ),
+                            row: Some(
+                                "Average over voltage",
+                            ),
+                            column: Some(
+                                "Magnitude",
+                            ),
+                        },
                         "fast_over_voltage_limit": Parameter {
                             label: Some(
                                 "Over voltage limit",
@@ -64,7 +1345,7 @@ ProfileDetails {
                                 "tpm",
                             ),
                             display_value: Some(
-                                "273.70",
+                                "275.00",
                             ),
                             units: Some(
                                 "V",
@@ -87,7 +1368,7 @@ ProfileDetails {
                                 "tpm",
                             ),
                             display_value: Some(
-                                "600",
+                                "200",
                             ),
                             units: Some(
                                 "ms",
@@ -102,7 +1383,243 @@ ProfileDetails {
                                 "Time",
                             ),
                         },
+                        "fast_under_voltage_limit": Parameter {
+                            label: Some(
+                                "Under voltage limit",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "70.00",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: Some(
+                                "Under voltage disconnect",
+                            ),
+                            row: Some(
+                                "Limit (fast)",
+                            ),
+                            column: Some(
+                                "Magnitude",
+                            ),
+                        },
+                        "fast_under_voltage_trip_time": Parameter {
+                            label: Some(
+                                "Under voltage trip time",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "2,000",
+                            ),
+                            units: Some(
+                                "ms",
+                            ),
+                            table: Some(
+                                "Under voltage disconnect",
+                            ),
+                            row: Some(
+                                "Limit (fast)",
+                            ),
+                            column: Some(
+                                "Time",
+                            ),
+                        },
+                        "over_momentary_cessation": Parameter {
+                            label: Some(
+                                "Over voltage momentary cessation start voltage",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "260.0",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: Some(
+                                "Over voltage disconnect",
+                            ),
+                            row: Some(
+                                "Momentary cessation start voltage",
+                            ),
+                            column: Some(
+                                "Magnitude",
+                            ),
+                        },
+                        "reconnect_ac_voltage_high": Parameter {
+                            label: Some(
+                                "Reconnect AC voltage high",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "253.00",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: Some(
+                                "Reconnect voltage",
+                            ),
+                            row: Some(
+                                "High",
+                            ),
+                            column: Some(
+                                "Magnitude",
+                            ),
+                        },
+                        "reconnect_ac_voltage_low": Parameter {
+                            label: Some(
+                                "Reconnect AC voltage low",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "205.00",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: Some(
+                                "Reconnect voltage",
+                            ),
+                            row: Some(
+                                "Low",
+                            ),
+                            column: Some(
+                                "Magnitude",
+                            ),
+                        },
+                        "slow_over_voltage_limit": Parameter {
+                            label: Some(
+                                "Over voltage limit (slow)",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "265.00",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: Some(
+                                "Over voltage disconnect",
+                            ),
+                            row: Some(
+                                "Limit (slow)",
+                            ),
+                            column: Some(
+                                "Magnitude",
+                            ),
+                        },
+                        "slow_over_voltage_trip_time": Parameter {
+                            label: Some(
+                                "Over voltage trip time (slow)",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "2,000",
+                            ),
+                            units: Some(
+                                "ms",
+                            ),
+                            table: Some(
+                                "Over voltage disconnect",
+                            ),
+                            row: Some(
+                                "Limit (slow)",
+                            ),
+                            column: Some(
+                                "Time",
+                            ),
+                        },
+                        "slow_under_voltage_limit": Parameter {
+                            label: Some(
+                                "Under voltage limit (slow)",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "180.00",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: Some(
+                                "Under voltage disconnect",
+                            ),
+                            row: Some(
+                                "Limit (slow)",
+                            ),
+                            column: Some(
+                                "Magnitude",
+                            ),
+                        },
+                        "slow_under_voltage_trip_time": Parameter {
+                            label: Some(
+                                "Under voltage trip time (slow)",
+                            ),
+                            parameter_type: Some(
+                                "tpm",
+                            ),
+                            display_value: Some(
+                                "11,000",
+                            ),
+                            units: Some(
+                                "ms",
+                            ),
+                            table: Some(
+                                "Under voltage disconnect",
+                            ),
+                            row: Some(
+                                "Limit (slow)",
+                            ),
+                            column: Some(
+                                "Time",
+                            ),
+                        },
+                        "under_momentary_cessation": Parameter {
+                            label: Some(
+                                "Under voltage momentary cessation start voltage",
+                            ),
+                            parameter_type: Some(
+                                "agf",
+                            ),
+                            display_value: Some(
+                                "180.0",
+                            ),
+                            units: Some(
+                                "V",
+                            ),
+                            table: Some(
+                                "Under voltage disconnect",
+                            ),
+                            row: Some(
+                                "Momentary cessation start voltage",
+                            ),
+                            column: Some(
+                                "Magnitude",
+                            ),
+                        },
                     },
+                },
+                "watt_power_factor": ParameterGroup {
+                    label: Some(
+                        "Watt Power Factor",
+                    ),
+                    parameters: {},
                 },
             },
         },

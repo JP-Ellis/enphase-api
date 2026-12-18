@@ -1,5 +1,16 @@
 {
   "name": "meters-list",
   "status_code": 200,
-  "body": "[{\"eid\":704643328,\"state\":\"enabled\",\"measurementType\":\"production\",\"phaseMode\":\"three\",\"phaseCount\":1,\"meteringStatus\":\"normal\",\"statusFlags\":[]},{\"eid\":704643584,\"state\":\"enabled\",\"measurementType\":\"net-consumption\",\"phaseMode\":\"three\",\"phaseCount\":1,\"meteringStatus\":\"normal\",\"statusFlags\":[]}]"
+  "headers": [
+    "HTTP/1.1 200 OK\r",
+    "Server: openresty/VERSION_REMOVED\r",
+    "Date: Mon, 01 Jan 2024 00:00:00 GMT\r",
+    "Content-Length: 1564\r",
+    "Connection: keep-alive\r",
+    "Strict-Transport-Security: max-age=63072000; includeSubdomains\r",
+    "X-Frame-Options: DENY\r",
+    "X-Content-Type-Options: nosniff\r",
+    "\r"
+  ],
+  "body": "[\n    {\n        \"eid\": 704643328,\n        \"state\": \"enabled\",\n        \"measurementType\": \"production\",\n        \"phaseMode\": \"three\",\n        \"phaseCount\": 1,\n        \"meteringStatus\": \"normal\",\n        \"statusFlags\": []\n    },\n    {\n        \"eid\": 704643584,\n        \"state\": \"enabled\",\n        \"measurementType\": \"net-consumption\",\n        \"phaseMode\": \"three\",\n        \"phaseCount\": 1,\n        \"meteringStatus\": \"normal\",\n        \"statusFlags\": []\n    },\n    {\n        \"eid\": 704643840,\n        \"state\": \"disabled\",\n        \"measurementType\": \"storage\",\n        \"phaseMode\": \"three\",\n        \"phaseCount\": 3,\n        \"meteringStatus\": \"normal\",\n        \"statusFlags\": []\n    },\n    {\n        \"eid\": 704644352,\n        \"state\": \"disabled\",\n        \"measurementType\": \"backfeed\",\n        \"phaseMode\": \"three\",\n        \"phaseCount\": 3,\n        \"meteringStatus\": \"normal\",\n        \"statusFlags\": []\n    },\n    {\n        \"eid\": 704644608,\n        \"state\": \"disabled\",\n        \"measurementType\": \"load\",\n        \"phaseMode\": \"three\",\n        \"phaseCount\": 3,\n        \"meteringStatus\": \"normal\",\n        \"statusFlags\": []\n    },\n    {\n        \"eid\": 704644864,\n        \"state\": \"disabled\",\n        \"measurementType\": \"evse\",\n        \"phaseMode\": \"three\",\n        \"phaseCount\": 3,\n        \"meteringStatus\": \"normal\",\n        \"statusFlags\": []\n    },\n    {\n        \"eid\": 704645120,\n        \"state\": \"disabled\",\n        \"measurementType\": \"pv3p\",\n        \"phaseMode\": \"three\",\n        \"phaseCount\": 3,\n        \"meteringStatus\": \"normal\",\n        \"statusFlags\": []\n    }\n]\n"
 }

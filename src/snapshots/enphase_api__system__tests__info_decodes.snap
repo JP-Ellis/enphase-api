@@ -3,9 +3,9 @@ source: src/system.rs
 expression: decoded
 ---
 Info {
-    serial: "122125067699",
-    part_number: "800-00654-r06",
-    software_version: "D7.4.22",
+    serial: "121212121212",
+    part_number: "800-00654-r08",
+    software_version: "D8.3.5528",
     api_version: Some(
         1,
     ),
@@ -15,44 +15,16 @@ Info {
     packages: [
         Package {
             name: Some(
-                "rootfs",
+                "agf",
             ),
             part_number: Some(
-                "500-00001-r01",
+                "500-00012-r01",
             ),
             version: Some(
-                "02.00.00",
+                "02.02.00",
             ),
             build: Some(
-                "1210",
-            ),
-        },
-        Package {
-            name: Some(
-                "kernel",
-            ),
-            part_number: Some(
-                "500-00011-r02",
-            ),
-            version: Some(
-                "04.04.225",
-            ),
-            build: Some(
-                "3eb4d3",
-            ),
-        },
-        Package {
-            name: Some(
-                "boot",
-            ),
-            part_number: Some(
-                "590-00019-r01",
-            ),
-            version: Some(
-                "02.00.01",
-            ),
-            build: Some(
-                "1f421b",
+                "f9db90",
             ),
         },
         Package {
@@ -63,38 +35,10 @@ Info {
                 "500-00002-r01",
             ),
             version: Some(
-                "07.04.22",
+                "08.03.5528",
             ),
             build: Some(
-                "d153a8",
-            ),
-        },
-        Package {
-            name: Some(
-                "devimg",
-            ),
-            part_number: Some(
-                "500-00005-r01",
-            ),
-            version: Some(
-                "01.02.398",
-            ),
-            build: Some(
-                "0bb4d1",
-            ),
-        },
-        Package {
-            name: Some(
-                "geo",
-            ),
-            part_number: Some(
-                "500-00008-r01",
-            ),
-            version: Some(
-                "02.01.24",
-            ),
-            build: Some(
-                "a74d96",
+                "f9db90",
             ),
         },
         Package {
@@ -113,6 +57,90 @@ Info {
         },
         Package {
             name: Some(
+                "boot",
+            ),
+            part_number: Some(
+                "590-00019-r01",
+            ),
+            version: Some(
+                "02.00.01",
+            ),
+            build: Some(
+                "2569cb",
+            ),
+        },
+        Package {
+            name: Some(
+                "devimg",
+            ),
+            part_number: Some(
+                "500-00005-r01",
+            ),
+            version: Some(
+                "01.02.578",
+            ),
+            build: Some(
+                "9f8904",
+            ),
+        },
+        Package {
+            name: Some(
+                "essimg",
+            ),
+            part_number: Some(
+                "500-00020-r01",
+            ),
+            version: Some(
+                "40.00.42",
+            ),
+            build: Some(
+                "8010ed",
+            ),
+        },
+        Package {
+            name: Some(
+                "ffuimg",
+            ),
+            part_number: Some(
+                "500-00022-r01",
+            ),
+            version: Some(
+                "01.00.04",
+            ),
+            build: Some(
+                "2cd3479",
+            ),
+        },
+        Package {
+            name: Some(
+                "geo",
+            ),
+            part_number: Some(
+                "500-00008-r01",
+            ),
+            version: Some(
+                "02.01.24",
+            ),
+            build: Some(
+                "a74d96",
+            ),
+        },
+        Package {
+            name: Some(
+                "kernel",
+            ),
+            part_number: Some(
+                "500-00011-r02",
+            ),
+            version: Some(
+                "04.04.225",
+            ),
+            build: Some(
+                "3553c8",
+            ),
+        },
+        Package {
+            name: Some(
                 "meter",
             ),
             part_number: Some(
@@ -122,21 +150,63 @@ Info {
                 "03.02.08",
             ),
             build: Some(
-                "1dd67a",
+                "3a6cf6",
             ),
         },
         Package {
             name: Some(
-                "agf",
+                "patch",
             ),
             part_number: Some(
-                "500-00012-r01",
+                "500-00016-r01",
             ),
             version: Some(
-                "02.02.00",
+                "01.00.00",
             ),
             build: Some(
-                "67d1d2",
+                "33536",
+            ),
+        },
+        Package {
+            name: Some(
+                "pkgsec",
+            ),
+            part_number: Some(
+                "500-00021-r01",
+            ),
+            version: Some(
+                "01.00.00",
+            ),
+            build: Some(
+                "19ae14",
+            ),
+        },
+        Package {
+            name: Some(
+                "rootfs",
+            ),
+            part_number: Some(
+                "500-00001-r01",
+            ),
+            version: Some(
+                "02.00.00",
+            ),
+            build: Some(
+                "1212",
+            ),
+        },
+        Package {
+            name: Some(
+                "rootfs-full",
+            ),
+            part_number: Some(
+                "500-00001-r01",
+            ),
+            version: Some(
+                "02.00.00",
+            ),
+            build: Some(
+                "1212",
             ),
         },
         Package {
@@ -151,34 +221,6 @@ Info {
             ),
             build: Some(
                 "54a6dc",
-            ),
-        },
-        Package {
-            name: Some(
-                "essimg",
-            ),
-            part_number: Some(
-                "500-00020-r01",
-            ),
-            version: Some(
-                "22.04.52",
-            ),
-            build: Some(
-                "996cf8",
-            ),
-        },
-        Package {
-            name: Some(
-                "full",
-            ),
-            part_number: Some(
-                "500-00001-r01",
-            ),
-            version: Some(
-                "02.00.00",
-            ),
-            build: Some(
-                "1210",
             ),
         },
     ],

@@ -4,15 +4,15 @@ expression: decoded
 ---
 EnergyTotals {
     watt_hours_today: Some(
-        21674,
+        0,
     ),
     watt_hours_seven_days: Some(
-        719543,
+        0,
     ),
     watt_hours_lifetime: Some(
-        1608587,
+        18268571,
     ),
     watts_now: Some(
-        227,
+        0,
     ),
 }

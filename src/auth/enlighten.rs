@@ -220,7 +220,7 @@ mod tests {
         Mock::given(method("POST"))
             .and(path("/tokens"))
             .and(body_json(serde_json::json!({
-                "session_id": "SANITIZED_SESSION",
+                "session_id": "redacted",
                 "serial_num": "121212121212",
                 "username": "user@example.com",
             })))
@@ -231,7 +231,7 @@ mod tests {
 
         let token = provider(&server).fetch().await.expect("fetch succeeds");
 
-        assert_eq!(token.as_str(), token_body);
+        assert_eq!(token.as_str(), token_body.trim());
         assert_eq!(token.role(), &TokenRole::Owner);
     }
 

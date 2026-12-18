@@ -1,5 +1,16 @@
 {
   "name": "der-settings",
   "status_code": 200,
-  "body": "{\"der\":{\"der1\":\"DER_TYPE_ENCHARGE\",\"der2\":\"DER_TYPE_NONE\"}}"
+  "headers": [
+    "HTTP/1.1 200 OK\r",
+    "Server: openresty/VERSION_REMOVED\r",
+    "Date: Mon, 01 Jan 2024 00:00:00 GMT\r",
+    "Content-Length: 124\r",
+    "Connection: keep-alive\r",
+    "Strict-Transport-Security: max-age=63072000; includeSubdomains\r",
+    "X-Frame-Options: DENY\r",
+    "X-Content-Type-Options: nosniff\r",
+    "\r"
+  ],
+  "body": "{\n    \"der\": {\n        \"der1\": \"DER_TYPE_ENCHARGE\",\n        \"der2\": \"DER_TYPE_NONE\",\n        \"der3\": \"DER_TYPE_NONE\"\n    }\n}\n"
 }

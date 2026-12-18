@@ -1,6 +1,23 @@
 {
   "name": "tokens-success",
   "status_code": 200,
-  "headers": ["content-type: text/plain; charset=utf-8"],
-  "body": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiIxMjEyMTIxMjEyMTIiLCJlbnBoYXNlVXNlciI6Im93bmVyIiwiZXhwIjo0MTAyNDQ0ODAwfQ.sig"
+  "headers": [
+    "HTTP/1.1 200 OK\r",
+    "Server: nginx\r",
+    "Date: Mon, 01 Jan 2024 00:00:00 GMT\r",
+    "Content-Type: text/plain;charset=UTF-8\r",
+    "Content-Length: 412\r",
+    "Connection: keep-alive\r",
+    "Vary: Accept-Encoding\r",
+    "Cache-Control: no-cache, no-store, max-age=0, must-revalidate\r",
+    "Expires: 0\r",
+    "Pragma: no-cache\r",
+    "Strict-Transport-Security: max-age=31536000; includeSubDomains\r",
+    "X-Content-Type-Options: nosniff\r",
+    "X-Frame-Options: DENY\r",
+    "X-Xss-Protection: 0\r",
+    "Accept-CH: Sec-CH-UA-Platform-Version, Sec-CH-UA-Arch, Sec-CH-UA-Bitness, Sec-CH-UA-Model, Sec-CH-UA-Full-Version-List\r",
+    "\r"
+  ],
+  "body": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiIxMjEyMTIxMjEyMTIiLCJlbnBoYXNlVXNlciI6Im93bmVyIiwiZXhwIjo0MTAyNDQ0ODAwfQ.sig\n"
 }

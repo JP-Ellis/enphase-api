@@ -49,4 +49,129 @@ expression: decoded
         ),
         status_flags: [],
     },
+    Meter {
+        eid: Some(
+            MeterEid(
+                704643840,
+            ),
+        ),
+        state: Some(
+            Disabled,
+        ),
+        measurement_type: Some(
+            Other(
+                "storage",
+            ),
+        ),
+        phase_mode: Some(
+            Three,
+        ),
+        phase_count: Some(
+            3,
+        ),
+        metering_status: Some(
+            Normal,
+        ),
+        status_flags: [],
+    },
+    Meter {
+        eid: Some(
+            MeterEid(
+                704644352,
+            ),
+        ),
+        state: Some(
+            Disabled,
+        ),
+        measurement_type: Some(
+            Other(
+                "backfeed",
+            ),
+        ),
+        phase_mode: Some(
+            Three,
+        ),
+        phase_count: Some(
+            3,
+        ),
+        metering_status: Some(
+            Normal,
+        ),
+        status_flags: [],
+    },
+    Meter {
+        eid: Some(
+            MeterEid(
+                704644608,
+            ),
+        ),
+        state: Some(
+            Disabled,
+        ),
+        measurement_type: Some(
+            Other(
+                "load",
+            ),
+        ),
+        phase_mode: Some(
+            Three,
+        ),
+        phase_count: Some(
+            3,
+        ),
+        metering_status: Some(
+            Normal,
+        ),
+        status_flags: [],
+    },
+    Meter {
+        eid: Some(
+            MeterEid(
+                704644864,
+            ),
+        ),
+        state: Some(
+            Disabled,
+        ),
+        measurement_type: Some(
+            Other(
+                "evse",
+            ),
+        ),
+        phase_mode: Some(
+            Three,
+        ),
+        phase_count: Some(
+            3,
+        ),
+        metering_status: Some(
+            Normal,
+        ),
+        status_flags: [],
+    },
+    Meter {
+        eid: Some(
+            MeterEid(
+                704645120,
+            ),
+        ),
+        state: Some(
+            Disabled,
+        ),
+        measurement_type: Some(
+            Other(
+                "pv3p",
+            ),
+        ),
+        phase_mode: Some(
+            Three,
+        ),
+        phase_count: Some(
+            3,
+        ),
+        metering_status: Some(
+            Normal,
+        ),
+        status_flags: [],
+    },
 ]

@@ -1,5 +1,20 @@
 {
   "name": "home",
   "status_code": 200,
-  "body": "{\"software_build_epoch\":1642480978,\"is_nonvoy\":false,\"db_size\":6168576,\"db_percent_full\":\"  1.63\",\"timezone\":\"Europe/London\",\"current_date\":\"06/04/2023\",\"current_time\":\"14:13\",\"network\":{\"web_comm\":true,\"ever_reported_to_enlighten\":true,\"last_enlighten_report_time\":1685883908,\"primary_interface\":\"wlan0\",\"interfaces\":[{\"type\":\"ethernet\",\"interface\":\"eth0\",\"mac\":\"00:11:22:33:44:55\",\"dhcp\":true,\"ip\":\"169.254.120.1\",\"signal_strength\":0,\"signal_strength_max\":1,\"carrier\":false},{\"signal_strength\":2,\"signal_strength_max\":5,\"type\":\"wifi\",\"interface\":\"wlan0\",\"mac\":\"66:77:88:99:AA:BB\",\"dhcp\":true,\"ip\":\"192.168.0.100\",\"carrier\":true,\"supported\":true,\"present\":true,\"configured\":true,\"status\":\"connected\"}]},\"tariff\":\"single_rate\",\"comm\":{\"num\":14,\"level\":5,\"pcu\":{\"num\":14,\"level\":5},\"acb\":{\"num\":0,\"level\":0},\"nsrb\":{\"num\":0,\"level\":0},\"esub\":{\"num\":0,\"level\":0},\"encharge\":[{\"num\":0,\"level\":0,\"level_24g\":0,\"level_subg\":0}]},\"alerts\":[],\"update_status\":\"satisfied\",\"wireless_connection\":[{\"signal_strength\":0,\"signal_strength_max\":0,\"type\":\"zigbee\",\"connected\":false},{\"signal_strength\":0,\"signal_strength_max\":0,\"type\":\"subghz\",\"connected\":false}],\"enpower\":{\"connected\":false,\"grid_status\":\"closed\"}}"
+  "headers": [
+    "HTTP/1.1 200 OK\r",
+    "Server: openresty/VERSION_REMOVED\r",
+    "Date: Mon, 01 Jan 2024 00:00:00 GMT\r",
+    "Content-Type: application/json\r",
+    "Transfer-Encoding: chunked\r",
+    "Connection: keep-alive\r",
+    "Pragma: no-cache\r",
+    "Expires: 1\r",
+    "Cache-Control: no-cache\r",
+    "Strict-Transport-Security: max-age=63072000; includeSubdomains\r",
+    "X-Frame-Options: DENY\r",
+    "X-Content-Type-Options: nosniff\r",
+    "\r"
+  ],
+  "body": "{\"software_build_epoch\":1778068307,\"timezone\":\"Australia/Melbourne\",\"current_date\":\"12/18/2026\",\"current_time\":\"11:34\",\"network\":{\"web_comm\":false,\"ever_reported_to_enlighten\":true,\"last_enlighten_report_time\":1779502523,\"primary_interface\":\"wlan0\",\"interfaces\":[{\"type\":\"ethernet\",\"interface\":\"eth0\",\"mac\":\"00:00:5e:00:53:00\",\"dhcp\":true,\"ip\":\"169.254.120.1\",\"signal_strength\":0,\"signal_strength_max\":1,\"carrier\":false},{\"signal_strength\":3,\"signal_strength_max\":5,\"type\":\"wifi\",\"interface\":\"wlan0\",\"mac\":\"00:00:5e:00:53:00\",\"dhcp\":true,\"ip\":\"192.0.2.1\",\"carrier\":true,\"supported\":true,\"present\":true,\"configured\":true,\"status\":\"connected\"}]},\"tariff\":\"single_rate\",\"comm\":{\"num\":21,\"level\":5,\"pcu\":{\"num\":20,\"level\":5},\"acb\":{\"num\":0,\"level\":0},\"nsrb\":{\"num\":2,\"level\":5},\"esub\":{\"num\":0,\"level\":0},\"encharge\":[{\"num\":0,\"level\":0,\"level_24g\":0,\"level_subg\":0}]},\"wireless_connection\":[{\"signal_strength\":0,\"signal_strength_max\":0,\"type\":\"BLE\",\"connected\":true}]}\n"
 }

@@ -1,5 +1,16 @@
 {
   "name": "tariff",
   "status_code": 200,
-  "body": "{\"tariff\":{\"currency\":{\"code\":\"GBP\"},\"logger\":\"mylogger\",\"storage_settings\":{\"mode\":\"self-consumption\",\"operation_mode_sub_type\":\"\",\"reserved_soc\":0.0,\"very_low_soc\":5,\"charge_from_grid\":false},\"single_rate\":{\"rate\":0.3279,\"sell\":0.12},\"seasons\":[],\"seasons_sell\":[]},\"schedule\":{\"source\":\"Tariff\",\"date\":\"2023-04-11 10:14:21 UTC\",\"version\":\"00.00.02\",\"reserved_soc\":0.0,\"operation_mode_sub_type\":\"\",\"very_low_soc\":5,\"charge_from_grid\":false}}"
+  "headers": [
+    "HTTP/1.1 200 OK\r",
+    "Server: openresty/VERSION_REMOVED\r",
+    "Date: Mon, 01 Jan 2024 00:00:00 GMT\r",
+    "Content-Length: 1529\r",
+    "Connection: keep-alive\r",
+    "Strict-Transport-Security: max-age=63072000; includeSubdomains\r",
+    "X-Frame-Options: DENY\r",
+    "X-Content-Type-Options: nosniff\r",
+    "\r"
+  ],
+  "body": "{\"tariff\":{\"currency\":{\"code\":\"AUD\"},\"logger\":\"mylogger\",\"date\":\"1712927586\",\"storage_settings\":{\"mode\":\"self-consumption\",\"operation_mode_sub_type\":\"\",\"reserved_soc\":0.0,\"very_low_soc\":5,\"charge_from_grid\":false,\"date\":\"1778236229\",\"opt_schedules\":false},\"single_rate\":{\"rate\":0.0,\"sell\":0.0},\"seasons\":[],\"seasons_sell\":[]},\"schedule\":{\"filename\":\"Tariff\",\"source\":\"Tariff\",\"date\":\"2026-05-18 14:31:38 UTC\",\"version\":\"00.00.02\",\"reserved_soc\":0.0,\"very_low_soc\":5,\"charge_from_grid\":false,\"batt_mode\":\"self-consumption\",\"battery_mode\":\"self-consumption\",\"operation_mode_sub_type\":\"\",\"opt_schedules\":false,\"override\":false,\"override_backup_soc\":30.0,\"override_chg_dischg_rate\":0.0,\"override_tou_mode\":\"StorageTouMode_DEFAULT_TOU_MODE\",\"schedule\":{\"Disable\":[{\"Sun\":[{\"start\":0,\"duration\":1440,\"setting\":\"ID\"}]},{\"Mon\":[{\"start\":0,\"duration\":1440,\"setting\":\"ID\"}]},{\"Tue\":[{\"start\":0,\"duration\":1440,\"setting\":\"ID\"}]},{\"Wed\":[{\"start\":0,\"duration\":1440,\"setting\":\"ID\"}]},{\"Thu\":[{\"start\":0,\"duration\":1440,\"setting\":\"ID\"}]},{\"Fri\":[{\"start\":0,\"duration\":1440,\"setting\":\"ID\"}]},{\"Sat\":[{\"start\":0,\"duration\":1440,\"setting\":\"ID\"}]}],\"tariff\":[{\"start\":\"1/1\",\"end\":\"1/1\",\"Sun\":[{\"start\":0,\"duration\":1440,\"setting\":\"ZN\"}],\"Mon\":[{\"start\":0,\"duration\":1440,\"setting\":\"ZN\"}],\"Tue\":[{\"start\":0,\"duration\":1440,\"setting\":\"ZN\"}],\"Wed\":[{\"start\":0,\"duration\":1440,\"setting\":\"ZN\"}],\"Thu\":[{\"start\":0,\"duration\":1440,\"setting\":\"ZN\"}],\"Fri\":[{\"start\":0,\"duration\":1440,\"setting\":\"ZN\"}],\"Sat\":[{\"start\":0,\"duration\":1440,\"setting\":\"ZN\"}]}]}}}\n"
 }

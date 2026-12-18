@@ -1,5 +1,16 @@
 {
   "name": "meters-grid-reading",
   "status_code": 200,
-  "body": "[{\"channels\":[{\"phase\":\"L1\",\"activePower\":-658.588,\"reactivePower\":-60.154,\"voltage\":229.632,\"current\":2.885,\"freq\":50.000},{\"phase\":\"L2\",\"activePower\":-676.405,\"reactivePower\":-67.361,\"voltage\":230.234,\"current\":2.939,\"freq\":50.000},{\"phase\":\"L3\",\"activePower\":-687.344,\"reactivePower\":-62.442,\"voltage\":230.654,\"current\":2.996,\"freq\":50.000}]}]\n"
+  "headers": [
+    "HTTP/1.1 200 OK\r",
+    "Server: openresty/VERSION_REMOVED\r",
+    "Date: Mon, 01 Jan 2024 00:00:00 GMT\r",
+    "Content-Length: 768\r",
+    "Connection: keep-alive\r",
+    "Strict-Transport-Security: max-age=63072000; includeSubdomains\r",
+    "X-Frame-Options: DENY\r",
+    "X-Content-Type-Options: nosniff\r",
+    "\r"
+  ],
+  "body": "[\n    {\n        \"channels\": [\n            {\n                \"phase\": \"L1\",\n                \"activePower\": -12.379,\n                \"reactivePower\": -1117.123,\n                \"voltage\": 239.111,\n                \"current\": 5.373,\n                \"freq\": 50.125\n            },\n            {\n                \"phase\": \"L2\",\n                \"activePower\": -0.000,\n                \"reactivePower\": 0.000,\n                \"voltage\": 4.408,\n                \"current\": -0.000,\n                \"freq\": 50.125\n            },\n            {\n                \"phase\": \"L3\",\n                \"activePower\": -0.240,\n                \"reactivePower\": 0.000,\n                \"voltage\": 6.349,\n                \"current\": 0.169,\n                \"freq\": 50.125\n            }\n        ]\n    }\n]\n"
 }
