@@ -338,51 +338,15 @@ impl Controls {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
-    use enphase_api::{Envoy, Error};
+    use enphase_api::Error;
     use pretty_assertions::assert_eq;
     use rstest::rstest;
     use serde_json::{Value, json};
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
-    use crate::controls::{Controls, DeviceInfo, ExportLimitState, GridProfiles};
-
-    /// Build a response from the status and body of a `fixtures/envoy` capture.
-    fn fixture_response(name: &str) -> ResponseTemplate {
-        let file = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../fixtures/envoy")
-            .join(format!("{name}.json"));
-        let text = std::fs::read_to_string(&file).expect("fixture file is readable");
-        let capture: Value = serde_json::from_str(&text).expect("fixture is JSON");
-        let status = capture
-            .get("status_code")
-            .and_then(Value::as_u64)
-            .expect("fixture has a status");
-        let body = capture
-            .get("body")
-            .and_then(Value::as_str)
-            .expect("fixture has a body");
-        ResponseTemplate::new(u16::try_from(status).expect("status fits u16")).set_body_string(body)
-    }
-
-    fn controls_for(server: &MockServer) -> Controls {
-        let url = server.uri().parse().expect("mock server URI is a URL");
-        let envoy = Envoy::builder()
-            .base_url(url)
-            .build()
-            .expect("Envoy builds");
-        Controls::new(envoy)
-    }
-
-    async fn mount_get(server: &MockServer, route: &str, response: ResponseTemplate) {
-        Mock::given(method("GET"))
-            .and(path(route))
-            .respond_with(response)
-            .mount(server)
-            .await;
-    }
+    use crate::controls::{DeviceInfo, ExportLimitState, GridProfiles};
+    use crate::test_support::{controls_for, fixture_response, mount_get};
 
     async fn mount_two_inverters(server: &MockServer) {
         mount_get(

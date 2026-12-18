@@ -22,7 +22,7 @@ enphase-api = { path = "../.." }
 # PYO3_BUILD_EXTENSION_MODULE, so `cargo test` still links libpython.
 pyo3                = { version = "0.30", features = ["abi3-py313"] }
 pyo3-async-runtimes = { version = "0.30", features = ["tokio-runtime"] }
-tokio               = { version = "1", features = ["rt-multi-thread"] }
+tokio               = { version = "1", features = ["macros", "rt-multi-thread"] }
 tracing             = "0.1"
 
 [dev-dependencies]

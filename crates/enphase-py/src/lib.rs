@@ -1,6 +1,10 @@
 //! Python bindings for the Enphase Envoy API client.
 
 pub mod controls;
+pub mod error;
+pub mod snapshot;
+#[cfg(test)]
+mod test_support;
 
 use pyo3::prelude::*;
 
