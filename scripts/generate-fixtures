@@ -31,6 +31,8 @@ ENLIGHTEN_BASE_URL="${ENLIGHTEN_BASE_URL:-https://enlighten.enphaseenergy.com}"
 ENPHASE_COMMISSIONED="${ENPHASE_COMMISSIONED:-true}"
 TMP_DIR=$(mktemp -d)
 COOKIE_JAR="$TMP_DIR/cookies.txt"
+# The gateway can stall for seconds at a time; give each request a minute.
+REQUEST_TIMEOUT="${REQUEST_TIMEOUT:-60}"
 
 # Source utility functions
 # shellcheck source=scripts/util.sh
@@ -235,6 +237,30 @@ sanitize_account() {
   echo "$content"
 }
 
+# Sanitize network details in content
+#
+# Replaces MAC addresses, private IPv4 addresses and the gateway host with
+# documentation values.
+#
+# Usage:
+#   sanitize_network <content>
+#
+# Arguments:
+#   $1 - The content to sanitize
+#
+sanitize_network() {
+  local content="$1"
+  local host
+  host=$(printf '%s' "${ENPHASE_GATEWAY_HOST:-}" | sed -E 's/[][\.*^$/+?(){}|]/\\&/g')
+  content=$(echo "$content" |
+    sed -E 's/([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}/00:00:5e:00:53:00/g' |
+    sed -E 's/(^|[^0-9.])(10\.[0-9]{1,3}|172\.(1[6-9]|2[0-9]|3[01])|192\.168)\.[0-9]{1,3}\.[0-9]{1,3}([^0-9.]|$)/\1192.0.2.1\4/g')
+  if [[ -n $host ]]; then
+    content=$(echo "$content" | sed -E "s/$host/envoy.local/g")
+  fi
+  echo "$content"
+}
+
 ################################################################################
 ## HTTP Utilities
 ################################################################################
@@ -271,6 +297,11 @@ save_fixture() {
   local headers_file="${output_prefix}_headers.txt"
   local stdout_file="${output_prefix}_stdout.txt"
 
+  if [[ ! -s $headers_file ]]; then
+    warn "Skipping $category/$name: no response"
+    return 0
+  fi
+
   # Extract status code
   local status_line
   status_line=$(head -n 1 "$headers_file")
@@ -299,6 +330,7 @@ save_fixture() {
   sanitized_body=$(sanitize_script_ids "$sanitized_body")
   sanitized_body=$(sanitize_serials "$sanitized_body")
   sanitized_body=$(sanitize_account "$sanitized_body")
+  sanitized_body=$(sanitize_network "$sanitized_body")
 
   local sanitized_headers
   sanitized_headers=$(sanitize_cookies "$headers")
@@ -307,6 +339,7 @@ save_fixture() {
   sanitized_headers=$(sanitize_timestamps "$sanitized_headers")
   sanitized_headers=$(sanitize_serials "$sanitized_headers")
   sanitized_headers=$(sanitize_account "$sanitized_headers")
+  sanitized_headers=$(sanitize_network "$sanitized_headers")
 
   # Create JSON structure
   local json_content
@@ -368,6 +401,7 @@ store_token() {
 #   -k             Allow insecure SSL connections
 #   -s             Silent mode
 #   -S             Show errors even in silent mode
+#   --max-time     Give up after REQUEST_TIMEOUT seconds
 #   -o <file>      Write response body to file
 #   -D <file>      Write response headers to file
 #   --stderr <file> Write stderr to file
@@ -403,7 +437,7 @@ capture_curl() {
   local curl_headers="$TMP_DIR/curl_headers.txt"
 
   # Build the final curl command with automatic flags
-  local curl_cmd=(curl -k -s -S)
+  local curl_cmd=(curl -k -s -S --max-time "$REQUEST_TIMEOUT")
 
   # Add output files
   curl_cmd+=(-o "$curl_stdout" -D "$curl_headers" --stderr "$curl_stderr")
@@ -416,8 +450,11 @@ capture_curl() {
   # Add user's arguments
   curl_cmd+=("${curl_args[@]}")
 
-  # Execute curl
-  "${curl_cmd[@]}"
+  # Execute curl; a failed request leaves no headers, so save_fixture skips it
+  : >"$curl_headers"
+  if ! "${curl_cmd[@]}"; then
+    : >"$curl_headers"
+  fi
 
   # Return path prefix (caller expects _stdout.txt, _headers.txt, _stderr.txt)
   echo "$TMP_DIR/curl"
@@ -581,7 +618,9 @@ capture_envoy_authenticate_invalid() {
 # Read-only gateway endpoints, as `fixture-name|path`
 #
 # Mirrors the scope table in the endpoint coverage spec. Meter paths use
-# 704643328, the production meter id every gateway assigns.
+# 704643328, the production meter id every gateway assigns. The per-type
+# meter reports are left out: each ran for minutes and left the gateway's
+# web server unresponsive.
 ENVOY_GET_ENDPOINTS=(
   "info|/info"
   "home|/home.json"
@@ -605,8 +644,6 @@ ENVOY_GET_ENDPOINTS=(
   "meters-ctreversal|/ivp/meters/ctreversal/704643328"
   "meters-storage-setting|/ivp/meters/storage_setting"
   "meters-reports|/ivp/meters/reports/"
-  "meters-report-consumption|/ivp/meters/reports/consumption"
-  "meters-report-production|/ivp/meters/reports/production"
   "meters-grid-reading|/ivp/meters/gridReading"
   "meters-live-status|/ivp/livedata/status"
   "meters-live-stream|/ivp/livedata/stream"
@@ -658,7 +695,9 @@ resolve_gateway_serial() {
   if [[ -n ${ENPHASE_GATEWAY_SERIAL:-} ]]; then
     return
   fi
-  ENPHASE_GATEWAY_SERIAL=$(serial_from_info "$(curl -k -s -S "https://$ENPHASE_GATEWAY_HOST/info")")
+  local body
+  body=$(curl -k -s -S --max-time "$REQUEST_TIMEOUT" "https://$ENPHASE_GATEWAY_HOST/info") || true
+  ENPHASE_GATEWAY_SERIAL=$(serial_from_info "$body")
   if [[ -z $ENPHASE_GATEWAY_SERIAL ]]; then
     err "Could not read the gateway serial from /info; set ENPHASE_GATEWAY_SERIAL"
   fi
@@ -670,9 +709,9 @@ resolve_gateway_serial() {
 # Sets DEVICE_EID from /ivp/mod; leaves it empty when the gateway lists none.
 #
 resolve_device_eid() {
-  DEVICE_EID=$(device_eid_from_devlist "$(curl -k -s -S -b "$COOKIE_JAR" \
+  DEVICE_EID=$(device_eid_from_devlist "$(curl -k -s -S --max-time "$REQUEST_TIMEOUT" -b "$COOKIE_JAR" \
     -H "Authorization: Bearer $(cat "$TMP_DIR/jwt_token.txt")" \
-    "https://$ENPHASE_GATEWAY_HOST/ivp/mod")")
+    "https://$ENPHASE_GATEWAY_HOST/ivp/mod" || true)") || true
 }
 
 # Build the serial map used by sanitize_serials
@@ -722,8 +761,8 @@ capture_envoy_reads() {
   done
 
   local profile name_part version_part
-  profile=$(curl -k -s -S -b "$COOKIE_JAR" -H "Authorization: Bearer $token" \
-    "https://$ENPHASE_GATEWAY_HOST/installer/agf/index.json" | jq -r '.selected_profile // empty')
+  profile=$(curl -k -s -S --max-time "$REQUEST_TIMEOUT" -b "$COOKIE_JAR" -H "Authorization: Bearer $token" \
+    "https://$ENPHASE_GATEWAY_HOST/installer/agf/index.json" | jq -r '.selected_profile // empty') || true
   if [[ -n $profile ]]; then
     name_part=$(jq -rn --arg v "${profile%:*}" '$v | @uri')
     version_part=$(jq -rn --arg v "${profile##*:}" '$v | @uri')
