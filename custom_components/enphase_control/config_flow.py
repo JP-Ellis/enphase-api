@@ -23,7 +23,7 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
 
-from . import build_auth
+from . import async_remove_token_file, build_auth
 from .const import (
     AUTH_ENLIGHTEN,
     AUTH_TOKEN,
@@ -199,6 +199,7 @@ class EnphaseControlConfigFlow(ConfigFlow, domain=DOMAIN):
                 else:
                     await self.async_set_unique_id(info.serial)
                     self._abort_if_unique_id_mismatch()
+                    await async_remove_token_file(self.hass, entry.entry_id)
                     return self.async_update_reload_and_abort(
                         entry, data_updates=user_input
                     )

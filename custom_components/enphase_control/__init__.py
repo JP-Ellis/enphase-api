@@ -68,11 +68,20 @@ async def build_controller(hass: HomeAssistant, entry: ConfigEntry) -> Controlle
     Returns:
         A controller that persists Enlighten tokens in the entry's token file.
     """
-    return await Controller.connect(
-        entry.data[CONF_HOST],
-        build_auth(dict(entry.data)),
-        token_path(hass, entry.entry_id),
+    store = (
+        token_path(hass, entry.entry_id)
+        if entry.data[CONF_AUTH_METHOD] == AUTH_ENLIGHTEN
+        else None
     )
+    return await Controller.connect(
+        entry.data[CONF_HOST], build_auth(dict(entry.data)), store
+    )
+
+
+async def async_remove_token_file(hass: HomeAssistant, entry_id: str) -> None:
+    """Delete an entry's cached tokens without blocking the event loop."""
+    path = Path(token_path(hass, entry_id))
+    await hass.async_add_executor_job(lambda: path.unlink(missing_ok=True))
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: EnphaseConfigEntry) -> bool:
@@ -94,7 +103,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnphaseConfigEntry) -> b
 async def _async_reload_on_options(
     hass: HomeAssistant, entry: EnphaseConfigEntry
 ) -> None:
-    """Reload so the poll interval and the export-limit maximum take effect."""
+    """Reload on an options change so the poll interval and limit maximum apply."""
+    if entry.options == entry.runtime_data.options:
+        return
     await hass.config_entries.async_reload(entry.entry_id)
 
 
@@ -106,5 +117,4 @@ async def async_unload_entry(hass: HomeAssistant, entry: EnphaseConfigEntry) -> 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Delete the entry's token file and repair issue."""
     ir.async_delete_issue(hass, DOMAIN, installer_token_issue_id(entry.entry_id))
-    path = Path(token_path(hass, entry.entry_id))
-    await hass.async_add_executor_job(lambda: path.unlink(missing_ok=True))
+    await async_remove_token_file(hass, entry.entry_id)

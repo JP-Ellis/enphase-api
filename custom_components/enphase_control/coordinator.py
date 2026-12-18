@@ -72,6 +72,7 @@ class EnphaseCoordinator(DataUpdateCoordinator[Snapshot]):
         self.controller = controller
         self.device = device
         self.entry = entry
+        self.options = dict(entry.options)
 
     async def _async_update_data(self) -> Snapshot:
         try:

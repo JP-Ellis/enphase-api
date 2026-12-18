@@ -304,3 +304,32 @@ async def test_options_flow_rejects_out_of_range(
     result = await hass.config_entries.options.async_init(entry.entry_id)
     with pytest.raises(InvalidData):
         await hass.config_entries.options.async_configure(result["flow_id"], values)
+
+
+async def test_reauth_new_token_reaches_the_envoy_after_one_reload(
+    hass: HomeAssistant,
+    envoy_server: HTTPServer,
+) -> None:
+    old_jwt = make_jwt()
+    new_jwt = make_jwt(aud=SERIAL)
+    entry = await _reauth(hass, envoy_server.url_for(""), old_jwt)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    store = Path(hass.config.path(".storage", f"{DOMAIN}.{entry.entry_id}.token"))
+    assert not store.exists()
+    envoy_server.log.clear()
+
+    result = await entry.start_reauth_flow(hass)
+    with patch.object(
+        hass.config_entries, "async_reload", wraps=hass.config_entries.async_reload
+    ) as reload:
+        await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_TOKEN: new_jwt}
+        )
+        await hass.async_block_till_done()
+
+    assert reload.call_count == 1
+    assert not store.exists()
+    auth = [str(req.headers) + str(req.cookies) for req, _ in envoy_server.log]
+    assert any(new_jwt in line for line in auth)
+    assert not any(old_jwt in line for line in auth[-1:])
