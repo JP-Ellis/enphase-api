@@ -11,6 +11,8 @@
 
 #![expect(clippy::pub_use, reason = "Root API re-exports for convenience")]
 
+extern crate alloc;
+
 mod cache;
 mod controls;
 mod discovery;
@@ -18,7 +20,10 @@ mod dispatch;
 mod entity;
 mod payload;
 mod reachability;
+mod read;
 mod state;
+#[cfg(test)]
+mod test_support;
 mod topics;
 
 pub mod bridge;
