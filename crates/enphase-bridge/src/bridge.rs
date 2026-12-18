@@ -188,6 +188,11 @@ struct Worker<C: MqttClient> {
     /// Whether the broker connection is up, written only by the driver.
     /// Nothing is published while it is `false`.
     connected: Arc<AtomicBool>,
+    /// Whether this worker has handled `Connected` since the last
+    /// `Disconnected`. The driver sets `connected` before the worker dequeues
+    /// `Connected`, so this keeps work that started during an outage from
+    /// publishing ahead of the reconnect resync.
+    session: bool,
     /// The worker's settings.
     settings: Settings,
 }
@@ -233,6 +238,7 @@ impl<C: MqttClient> Worker<C> {
             topics,
             store,
             connected,
+            session: false,
             settings,
         }
     }
@@ -250,6 +256,7 @@ impl<C: MqttClient> Worker<C> {
     async fn handle(&mut self, msg: WorkerMsg) {
         match msg {
             WorkerMsg::Connected => {
+                self.session = true;
                 self.publish(vec![
                     retained(self.topics.availability(), "online".to_owned()),
                     retained(self.topics.info(), self.info_json()),
@@ -258,7 +265,10 @@ impl<C: MqttClient> Worker<C> {
                 self.publish_discovery().await;
                 self.publish_state().await;
             }
-            WorkerMsg::Disconnected => debug!("broker disconnected; publishing paused"),
+            WorkerMsg::Disconnected => {
+                self.session = false;
+                debug!("broker disconnected; publishing paused");
+            }
             WorkerMsg::Publish {
                 topic,
                 payload,
@@ -401,13 +411,14 @@ impl<C: MqttClient> Worker<C> {
         }
     }
 
-    /// Whether the driver reports the broker connection up.
+    /// Whether publishing is allowed.
     ///
     /// # Returns
     ///
-    /// The shared connection flag.
+    /// `true` when this worker has handled `Connected` and the driver still
+    /// reports the connection up.
     fn is_connected(&self) -> bool {
-        self.connected.load(Ordering::Acquire)
+        self.session && self.connected.load(Ordering::Acquire)
     }
 
     /// Publish `messages` in order, stopping as soon as the connection drops.
@@ -961,17 +972,27 @@ mod tests {
     }
 
     #[rstest]
-    #[case::never_connected(false)]
-    #[case::after_an_outage(true)]
+    #[case::never_connected(vec![], false)]
+    #[case::after_an_outage(vec![WorkerMsg::Connected, WorkerMsg::Disconnected], false)]
+    #[case::conn_ack_before_first_connected(vec![], true)]
+    #[case::conn_ack_before_reconnected(
+        vec![WorkerMsg::Connected, WorkerMsg::Disconnected],
+        true
+    )]
     #[tokio::test]
-    async fn stays_silent_while_disconnected(#[case] was_connected: bool) {
+    async fn stays_silent_while_disconnected(
+        #[case] history: Vec<WorkerMsg>,
+        #[case] driver_reports_connected: bool,
+    ) {
         let server = MockServer::start().await;
         let mut worker = worker(&server, Mode::Ha).await;
-        if was_connected {
-            deliver(&mut worker, WorkerMsg::Connected).await;
-            deliver(&mut worker, WorkerMsg::Disconnected).await;
-            worker.client.take();
+        for msg in history {
+            deliver(&mut worker, msg).await;
         }
+        worker.client.take();
+        worker
+            .connected
+            .store(driver_reports_connected, Ordering::Release);
 
         worker.poll().await;
 
