@@ -66,9 +66,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 """
 # For information on the tera templating:
 # https://keats.github.io/tera/docs/#introduction
+#
+# The library's changelog leaves out commits scoped to a workspace sub-crate.
+# Those commits reach the library only through shared files such as
+# Cargo.lock, which cargo always packages. Add each new sub-crate's scopes
+# to `sub_crate_scopes`.
 body   = """
+{%- set sub_crate_scopes = ["bridge", "enphase-bridge"] -%}
+{%- set_global kept = [] -%}
+{%- for commit in commits -%}
+  {%- if package != "enphase-api" or not commit.scope or not commit.scope in sub_crate_scopes -%}
+    {%- set_global kept = kept | concat(with=commit) -%}
+  {%- endif -%}
+{%- endfor %}
 ## [{{ version | trim_start_matches(pat="v") }}]{% if release_link %}({{ release_link }}){% endif %} - _{{ timestamp | date(format="%Y-%m-%d") }}_
-{% for group, commits in commits | group_by(attribute="group") %}
+{% for group, commits in kept | group_by(attribute="group") %}
 ### {{ group | striptags | trim | upper_first }}
 
 {% for commit in commits -%}
