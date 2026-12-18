@@ -89,6 +89,19 @@ pub(crate) trait MqttClient {
 /// driver polls a live connection, so an awaited send could wait out a whole
 /// outage, and from the driver itself it could never end.
 impl MqttClient for AsyncClient {
+    /// Queue one message at `QoS` 1 with `try_publish`.
+    ///
+    /// # Arguments
+    ///
+    /// * `message` - Topic, payload and retain flag.
+    ///
+    /// # Returns
+    ///
+    /// A future that is already complete.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the request queue is full or closed.
     fn publish(&self, message: PublishMessage) -> impl Future<Output = anyhow::Result<()>> {
         core::future::ready(
             self.try_publish(
@@ -101,6 +114,19 @@ impl MqttClient for AsyncClient {
         )
     }
 
+    /// Queue a subscription at `QoS` 1 with `try_subscribe`.
+    ///
+    /// # Arguments
+    ///
+    /// * `filter` - The topic filter.
+    ///
+    /// # Returns
+    ///
+    /// A future that is already complete.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the request queue is full or closed.
     fn subscribe(&self, filter: String) -> impl Future<Output = anyhow::Result<()>> {
         core::future::ready(
             self.try_subscribe(filter, QoS::AtLeastOnce)
@@ -245,10 +271,12 @@ impl<C: MqttClient> Worker<C> {
 
     /// React to one message from the driver.
     ///
-    /// `Connected` publishes availability, info, discovery (HA mode) and every
-    /// entity's state. The driver has already flipped the connection flag for
-    /// both `Connected` and `Disconnected`.
-    /// A publish is either Home Assistant's birth message or a command.
+    /// The driver has already flipped the connection flag for both
+    /// `Connected` and `Disconnected`; these two messages open and close the
+    /// worker's `session`, which gates every publish alongside the flag.
+    /// `Connected` then publishes availability, info, discovery (HA mode) and
+    /// every entity's state. A `Publish` is either Home Assistant's birth
+    /// message or a command.
     ///
     /// # Arguments
     ///
@@ -487,17 +515,24 @@ const fn retained(topic: String, payload: String) -> PublishMessage {
     }
 }
 
-/// Run the worker until a shutdown signal or the driver stops.
+/// Run the worker until `shutdown` completes or the driver stops.
+///
+/// `shutdown` is raced against every poll and command as well as the wait
+/// between them, so a hung gateway call never delays shutdown. A dropped poll
+/// has not touched the store, since the store is updated only after the read
+/// returns. A dropped command may have reached the gateway; the next start's
+/// first poll reads back whatever the gateway holds.
 ///
 /// # Arguments
 ///
 /// * `worker` - The worker.
 /// * `rx` - Messages from the driver.
 /// * `poll_interval` - Time between polls.
+/// * `shutdown` - Completes when the bridge should stop.
 ///
 /// # Returns
 ///
-/// `Ok` after a shutdown signal.
+/// `Ok` once `shutdown` completes.
 ///
 /// # Errors
 ///
@@ -506,6 +541,7 @@ async fn run_worker<C>(
     mut worker: Worker<C>,
     mut rx: mpsc::UnboundedReceiver<WorkerMsg>,
     poll_interval: Duration,
+    shutdown: impl Future<Output = ()>,
 ) -> anyhow::Result<()>
 where
     C: MqttClient,
@@ -513,24 +549,31 @@ where
     let mut interval = tokio::time::interval(poll_interval);
     // A slow poll delays the next one; polls never overlap or burst.
     interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
-    let shutdown = shutdown_signal();
     tokio::pin!(shutdown);
     loop {
         tokio::select! {
-            () = &mut shutdown => {
-                info!("shutting down");
-                // Best effort: the driver is aborted right after, so this may
-                // never reach the broker. The Last Will is authoritative.
-                worker.shutdown().await;
-                return Ok(());
-            }
+            biased;
+            () = &mut shutdown => break,
+            _ = interval.tick() => tokio::select! {
+                biased;
+                () = &mut shutdown => break,
+                () = worker.poll() => {}
+            },
             received = rx.recv() => match received {
-                Some(msg) => worker.handle(msg).await,
+                Some(msg) => tokio::select! {
+                    biased;
+                    () = &mut shutdown => break,
+                    () = worker.handle(msg) => {}
+                },
                 None => anyhow::bail!("the MQTT driver stopped"),
             },
-            _ = interval.tick() => worker.poll().await,
         }
     }
+    info!("shutting down");
+    // Best effort: the driver is aborted right after, so this may never reach
+    // the broker. The Last Will is authoritative.
+    worker.shutdown().await;
+    Ok(())
 }
 
 /// Poll the MQTT event loop forever, forwarding events to the worker.
@@ -850,7 +893,13 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
     );
 
     let driver = tokio::spawn(drive(eventloop, client, filters, connected, tx));
-    let result = run_worker(worker, rx, Duration::from_secs(args.poll_interval)).await;
+    let result = run_worker(
+        worker,
+        rx,
+        Duration::from_secs(args.poll_interval),
+        shutdown_signal(),
+    )
+    .await;
     driver.abort();
     // The JoinError is the abort itself, or a driver panic the worker already
     // reported as the driver stopping.
@@ -862,14 +911,16 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
 mod tests {
     use alloc::sync::Arc;
     use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+    use core::time::Duration;
     use std::sync::Mutex;
 
     use pretty_assertions::assert_eq;
     use rstest::rstest;
+    use tokio::sync::mpsc;
     use wiremock::matchers::{method, path};
-    use wiremock::{Mock, MockServer};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
 
-    use crate::bridge::{MqttClient, Settings, Worker, WorkerMsg, subscribe_pending};
+    use crate::bridge::{MqttClient, Settings, Worker, WorkerMsg, run_worker, subscribe_pending};
     use crate::cli::Mode;
     use crate::read::{enumerate, gateway_info};
     use crate::store::PublishMessage;
@@ -879,22 +930,51 @@ mod tests {
     /// Records every publish and subscription.
     #[derive(Default)]
     struct RecordingClient {
+        /// Every message published, in order.
         published: Mutex<Vec<PublishMessage>>,
         /// Cleared once this many messages have been published, like a
         /// driver seeing the connection drop mid-batch.
         drop_connection_after: Option<(usize, Arc<AtomicBool>)>,
         /// Subscriptions to refuse before accepting any.
         refused_subscriptions: AtomicU32,
+        /// Every subscription accepted, in order.
         subscribed: Mutex<Vec<String>>,
     }
 
     impl RecordingClient {
+        /// Drain the recorded publishes.
+        ///
+        /// # Returns
+        ///
+        /// Every message published since the last call.
+        ///
+        /// # Panics
+        ///
+        /// Panics when the lock is poisoned.
         fn take(&self) -> Vec<PublishMessage> {
             core::mem::take(&mut *self.published.lock().expect("lock is not poisoned"))
         }
     }
 
     impl MqttClient for RecordingClient {
+        /// Record `message`, then clear the connection flag when the drop
+        /// limit is reached.
+        ///
+        /// # Arguments
+        ///
+        /// * `message` - The message.
+        ///
+        /// # Returns
+        ///
+        /// A future that is already complete.
+        ///
+        /// # Errors
+        ///
+        /// Never fails.
+        ///
+        /// # Panics
+        ///
+        /// Panics when the lock is poisoned.
         fn publish(&self, message: PublishMessage) -> impl Future<Output = anyhow::Result<()>> {
             let mut published = self.published.lock().expect("lock is not poisoned");
             published.push(message);
@@ -906,6 +986,23 @@ mod tests {
             core::future::ready(Ok(()))
         }
 
+        /// Record `filter`, unless subscriptions are still being refused.
+        ///
+        /// # Arguments
+        ///
+        /// * `filter` - The topic filter.
+        ///
+        /// # Returns
+        ///
+        /// A future that is already complete.
+        ///
+        /// # Errors
+        ///
+        /// Returns an error while `refused_subscriptions` is above zero.
+        ///
+        /// # Panics
+        ///
+        /// Panics when the lock is poisoned.
         fn subscribe(&self, filter: String) -> impl Future<Output = anyhow::Result<()>> {
             let refuse = self
                 .refused_subscriptions
@@ -923,6 +1020,20 @@ mod tests {
     }
 
     /// A worker on the fixture gateway; mount overrides on `server` first.
+    ///
+    /// # Arguments
+    ///
+    /// * `server` - Mock gateway.
+    /// * `mode` - Whether to publish Home Assistant discovery.
+    ///
+    /// # Returns
+    ///
+    /// A disconnected worker with a failure threshold of 3 and one attempt
+    /// per command.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the fixture gateway cannot be identified or enumerated.
     async fn worker(server: &MockServer, mode: Mode) -> Worker<RecordingClient> {
         mount_fixture_set(server).await;
         let envoy = envoy_for(server);
@@ -948,12 +1059,28 @@ mod tests {
     }
 
     /// Flip the connection flag as the driver would, then deliver `msg`.
+    ///
+    /// # Arguments
+    ///
+    /// * `worker` - The worker.
+    /// * `msg` - The message.
     async fn deliver(worker: &mut Worker<RecordingClient>, msg: WorkerMsg) {
         let up = !matches!(msg, WorkerMsg::Disconnected);
         worker.connected.store(up, Ordering::Release);
         Box::pin(worker.handle(msg)).await;
     }
 
+    /// An incoming MQTT publish.
+    ///
+    /// # Arguments
+    ///
+    /// * `topic` - Topic it arrived on.
+    /// * `payload` - Payload text.
+    /// * `retain` - Whether the broker delivered it as retained.
+    ///
+    /// # Returns
+    ///
+    /// The worker message.
     fn publish(topic: &str, payload: &str, retain: bool) -> WorkerMsg {
         WorkerMsg::Publish {
             topic: topic.to_owned(),
@@ -962,10 +1089,17 @@ mod tests {
         }
     }
 
-    async fn mount_pv_limit_write(server: &MockServer, times: u64) {
+    /// Answer every PV limit write with `response`, expecting `times` of them.
+    ///
+    /// # Arguments
+    ///
+    /// * `server` - Mock gateway.
+    /// * `response` - The gateway's answer.
+    /// * `times` - Writes the test expects.
+    async fn mount_pv_limit_write(server: &MockServer, response: ResponseTemplate, times: u64) {
         Mock::given(method("POST"))
             .and(path("/ivp/sc/pvlimit"))
-            .respond_with(fixture_response("dpel-set"))
+            .respond_with(response)
             .expect(times)
             .mount(server)
             .await;
@@ -1061,7 +1195,7 @@ mod tests {
     #[tokio::test]
     async fn ignores_retained_commands() {
         let server = MockServer::start().await;
-        mount_pv_limit_write(&server, 0).await;
+        mount_pv_limit_write(&server, fixture_response("dpel-set"), 0).await;
         let mut worker = worker(&server, Mode::Ha).await;
         deliver(&mut worker, WorkerMsg::Connected).await;
 
@@ -1070,11 +1204,63 @@ mod tests {
             .await;
     }
 
+    /// Requests the gateway received for `GET /ivp/sc/pvlimit`.
+    ///
+    /// # Arguments
+    ///
+    /// * `server` - Mock gateway.
+    ///
+    /// # Returns
+    ///
+    /// The count.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the server is not recording requests.
+    async fn pv_limit_reads(server: &MockServer) -> usize {
+        server
+            .received_requests()
+            .await
+            .expect("request recording is on")
+            .iter()
+            .filter(|r| r.method.as_str() == "GET" && r.url.path() == "/ivp/sc/pvlimit")
+            .count()
+    }
+
+    #[rstest]
+    #[case::publishes_the_read_back(None, fixture_response("dpel-set"), 3, "100")]
+    #[case::read_back_fails_publishes_the_command(
+        Some(ResponseTemplate::new(500)),
+        fixture_response("dpel-set"),
+        3,
+        "50"
+    )]
+    #[case::write_fails_keeps_the_last_good_value(None, ResponseTemplate::new(500), 2, "100")]
     #[tokio::test]
-    async fn command_writes_and_republishes() {
+    async fn command_republishes_pv_limit(
+        #[case] read_after_command: Option<ResponseTemplate>,
+        #[case] write: ResponseTemplate,
+        #[case] reads: usize,
+        #[case] expected: &str,
+    ) {
         let server = MockServer::start().await;
-        mount_pv_limit_write(&server, 1).await;
+        mount_pv_limit_write(&server, write, 1).await;
+        if let Some(failure) = read_after_command {
+            // The poll and the command's own read succeed; the read-back fails.
+            Mock::given(method("GET"))
+                .and(path("/ivp/sc/pvlimit"))
+                .respond_with(fixture_response("pvlimit"))
+                .up_to_n_times(2)
+                .mount(&server)
+                .await;
+            Mock::given(method("GET"))
+                .and(path("/ivp/sc/pvlimit"))
+                .respond_with(failure)
+                .mount(&server)
+                .await;
+        }
         let mut worker = worker(&server, Mode::Ha).await;
+        worker.poll().await;
         deliver(&mut worker, WorkerMsg::Connected).await;
         worker.client.take();
 
@@ -1082,13 +1268,57 @@ mod tests {
             .handle(publish("enphase/pv_limit/set", "50", false))
             .await;
 
-        assert!(
-            worker
-                .client
-                .take()
-                .iter()
-                .any(|m| m.topic == "enphase/pv_limit")
-        );
+        let published = worker.client.take();
+        let pv_limit = published
+            .iter()
+            .find(|m| m.topic == "enphase/pv_limit")
+            .map(|m| m.payload.as_str());
+        assert_eq!(pv_limit, Some(expected));
+        assert_eq!(pv_limit_reads(&server).await, reads);
+    }
+
+    #[rstest]
+    #[case::mid_poll("GET", "/ivp/ss/dpel", "dpel-get", None)]
+    #[case::mid_command(
+        "POST",
+        "/ivp/sc/pvlimit",
+        "dpel-set",
+        Some(publish("enphase/pv_limit/set", "50", false))
+    )]
+    #[tokio::test]
+    async fn shutdown_interrupts_a_hung_gateway_call(
+        #[case] verb: &str,
+        #[case] route: &str,
+        #[case] reply: &str,
+        #[case] msg: Option<WorkerMsg>,
+    ) {
+        let server = MockServer::start().await;
+        Mock::given(method(verb))
+            .and(path(route))
+            .respond_with(fixture_response(reply).set_delay(Duration::from_secs(600)))
+            .mount(&server)
+            .await;
+        let worker = worker(&server, Mode::Ha).await;
+        let (tx, rx) = mpsc::unbounded_channel();
+        if let Some(command) = msg {
+            tx.send(command).expect("the worker holds the receiver");
+        }
+        let shutdown = tokio::time::sleep(Duration::from_millis(200));
+
+        let stopped = tokio::time::timeout(
+            Duration::from_secs(5),
+            run_worker(worker, rx, Duration::from_secs(3600), shutdown),
+        )
+        .await;
+
+        assert!(matches!(stopped, Ok(Ok(()))), "{stopped:?}");
+        let hung = server
+            .received_requests()
+            .await
+            .expect("request recording is on")
+            .iter()
+            .any(|r| r.method.as_str() == verb && r.url.path() == route);
+        assert!(hung, "{verb} {route} was never sent");
     }
 
     #[tokio::test]
