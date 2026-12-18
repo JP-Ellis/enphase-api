@@ -60,6 +60,8 @@ impl Inverters {
 
     /// Read whether the device `eid` is switched on (`GET /ivp/mod/{eid}/mode/power`).
     ///
+    /// Firmware D8.3.5528 answers 401 to an owner token; this needs an installer token.
+    ///
     /// # Arguments
     ///
     /// * `eid` - Device to read, from [`Inverter::eid`].
@@ -93,6 +95,8 @@ impl Inverters {
 
     /// Switch the device `eid` on or off (`PUT /ivp/mod/{eid}/mode/power`).
     ///
+    /// Firmware D8.3.5528 answers 401 to an owner token; this needs an installer token.
+    ///
     /// # Arguments
     ///
     /// * `eid` - Device to switch, from [`Inverter::eid`].
@@ -124,6 +128,8 @@ impl Inverters {
 
     /// Read the power state of the gateway record that controls every inverter.
     ///
+    /// Firmware D8.3.5528 answers 401 to an owner token; this needs an installer token.
+    ///
     /// # Errors
     ///
     /// As [`Inverters::power`].
@@ -133,6 +139,8 @@ impl Inverters {
     }
 
     /// Switch every inverter on or off.
+    ///
+    /// Firmware D8.3.5528 answers 401 to an owner token; this needs an installer token.
     ///
     /// # Arguments
     ///
