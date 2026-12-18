@@ -14,6 +14,7 @@
 extern crate alloc;
 
 mod cache;
+mod command;
 mod controls;
 mod discovery;
 mod dispatch;
