@@ -57,6 +57,9 @@ class EnphaseEntity(CoordinatorEntity[EnphaseCoordinator]):
         """
         Await a controller setter, then refresh to show the read-back state.
 
+        The refresh also follows a failed setter, which may have applied part
+        of the change, such as switching only some inverters.
+
         Args:
             call:
                 The pending setter.
@@ -74,4 +77,5 @@ class EnphaseEntity(CoordinatorEntity[EnphaseCoordinator]):
             raise ServiceValidationError(str(error)) from error
         except EnphaseError as error:
             raise HomeAssistantError(str(error)) from error
-        await self.coordinator.async_request_refresh()
+        finally:
+            await self.coordinator.async_request_refresh()

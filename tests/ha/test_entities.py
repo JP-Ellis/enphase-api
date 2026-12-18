@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import pytest
 from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import CONF_HOST, STATE_UNAVAILABLE
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -176,6 +176,35 @@ async def test_export_limit_out_of_range_rejected(
         )
 
     assert _writes(envoy_server) == []
+
+
+async def test_failed_command_refreshes(
+    hass: HomeAssistant,
+    httpserver: HTTPServer,
+    mount_envoy: MountEnvoy,
+    fixture_jwt: str,
+) -> None:
+    httpserver.expect_request("/ivp/sc/pvlimit", method="POST").respond_with_data(
+        "", status=500
+    )
+    server = mount_envoy()
+    await _setup(hass, server, fixture_jwt)
+    entity_id = _entity_id(hass, "number", "pv_limit")
+    server.clear_log()
+
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": entity_id, "value": 40},
+            blocking=True,
+        )
+    await hass.async_block_till_done()
+
+    methods = [
+        request.method for request, _ in server.log if request.path == "/ivp/sc/pvlimit"
+    ]
+    assert methods[methods.index("POST") + 1 :] == ["GET"]
 
 
 async def test_export_limit_max_follows_options(
