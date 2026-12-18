@@ -2,7 +2,8 @@
 //!
 //! [`EntityStore`] folds [`Readings`] and optimistic command results into one
 //! retained-message snapshot. Entity availability follows each entity's own
-//! read failures; the `reachability` entity follows whole-gateway failures.
+//! read failures; the `reachability` entity follows whether the gateway
+//! responded at all ([`Readings::responded`]).
 
 use alloc::collections::BTreeMap;
 
@@ -46,7 +47,7 @@ pub struct EntityStore {
     entries: BTreeMap<EntityKey, Entry>,
     /// Consecutive failures before an entity or the gateway counts as down.
     failure_threshold: u32,
-    /// Consecutive reads where every reading was unreachable.
+    /// Consecutive reads where the gateway responded to no request.
     connection_failures: u32,
     /// Every available grid profile, once read.
     grid_profiles: Option<Vec<String>>,
@@ -79,7 +80,9 @@ impl EntityStore {
 
     /// Fold one read into the store.
     ///
-    /// Only the entities present in `readings` change.
+    /// Only the entities present in `readings` change. Reachability counts a
+    /// failure when the gateway responded to no request, resets when it
+    /// responded to any, and stays put when no request was made.
     ///
     /// # Arguments
     ///
@@ -89,16 +92,12 @@ impl EntityStore {
     ///
     /// `true` when the grid profile list changed.
     pub fn record(&mut self, readings: Readings) -> bool {
-        if !readings.values.is_empty() {
-            let all_unreachable = readings
-                .values
-                .values()
-                .all(|reading| matches!(reading, Err(ReadError::Unreachable(_))));
-            self.connection_failures = if all_unreachable {
-                self.connection_failures.saturating_add(1)
-            } else {
-                0
-            };
+        match readings.responded {
+            Some(true) => self.connection_failures = 0,
+            Some(false) => {
+                self.connection_failures = self.connection_failures.saturating_add(1);
+            }
+            None => {}
         }
 
         let threshold = self.failure_threshold;
@@ -228,14 +227,18 @@ const fn availability(online: bool) -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    use enphase_api::Envoy;
     use pretty_assertions::assert_eq;
     use rstest::rstest;
+    use wiremock::MockServer;
 
     use crate::entity::{EntityKey, SiteKey};
-    use crate::read::{ReadError, Readings};
+    use crate::read::{ALL_SOURCES, Gateway, ReadError, Readings, read};
     use crate::store::EntityStore;
+    use crate::test_support::envoy_for;
     use crate::topics::Topics;
 
+    /// One read of a single entity.
     enum Step {
         Ok(&'static str),
         Unknown,
@@ -245,10 +248,24 @@ mod tests {
         Unsupported,
     }
 
+    /// Shorthand for a site entity key.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The site entity.
+    ///
+    /// # Returns
+    ///
+    /// The entity key.
     fn site(key: SiteKey) -> EntityKey {
         EntityKey::Site(key)
     }
 
+    /// A store of three site entities with a failure threshold of 3.
+    ///
+    /// # Returns
+    ///
+    /// The store.
     fn store() -> EntityStore {
         EntityStore::new(
             [
@@ -260,6 +277,15 @@ mod tests {
         )
     }
 
+    /// Readings holding one reading per item.
+    ///
+    /// # Arguments
+    ///
+    /// * `items` - Each entity and its read.
+    ///
+    /// # Returns
+    ///
+    /// The readings, with `responded` unset.
     fn readings(items: Vec<(SiteKey, Step)>) -> Readings {
         let mut out = Readings::default();
         for (key, step) in items {
@@ -277,6 +303,19 @@ mod tests {
     }
 
     /// `(state payload, availability payload)` of a site entity.
+    ///
+    /// # Arguments
+    ///
+    /// * `store` - The store.
+    /// * `key` - The site entity.
+    ///
+    /// # Returns
+    ///
+    /// Both payloads.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the store publishes no message for the entity.
     fn view(store: &EntityStore, key: SiteKey) -> (String, String) {
         let topics = Topics::new("p");
         let entity = site(key);
@@ -313,6 +352,10 @@ mod tests {
     )]
     #[case::never_read_is_offline_none(vec![], ("None", "offline"))]
     #[case::unknown_value_is_online_none(vec![Step::Unknown], ("None", "online"))]
+    #[case::denied_between_failures_still_counts_them(
+        vec![Step::Failed, Step::Failed, Step::Denied, Step::Failed],
+        ("None", "offline"),
+    )]
     #[case::recovers_on_ok(
         vec![Step::Unreachable, Step::Unreachable, Step::Unreachable, Step::Ok("7")],
         ("7", "online"),
@@ -328,42 +371,89 @@ mod tests {
         );
     }
 
-    #[test]
-    fn reachability_needs_threshold_all_unreachable_reads() {
-        let mut store = store();
-        let down = || readings(vec![(SiteKey::ExportLimit, Step::Unreachable)]);
-        store.record(down());
-        store.record(down());
-        assert_eq!(
-            view(&store, SiteKey::Reachability),
-            ("ON".into(), "online".into())
-        );
-        store.record(down());
-        assert_eq!(
-            view(&store, SiteKey::Reachability),
-            ("OFF".into(), "online".into())
-        );
-        store.record(readings(vec![
-            (SiteKey::ExportLimit, Step::Unreachable),
-            (SiteKey::ProductionPower, Step::Ok("1")),
-        ]));
-        assert_eq!(
-            view(&store, SiteKey::Reachability),
-            ("ON".into(), "online".into())
-        );
+    /// The `reachability` state payload.
+    ///
+    /// # Arguments
+    ///
+    /// * `store` - The store.
+    ///
+    /// # Returns
+    ///
+    /// `ON` or `OFF`.
+    fn reachability(store: &EntityStore) -> String {
+        view(store, SiteKey::Reachability).0
     }
 
-    #[test]
-    fn empty_readings_leave_reachability_alone() {
+    #[rstest]
+    #[case::two_silent_reads_stay_on(vec![Some(false), Some(false)], "ON")]
+    #[case::threshold_silent_reads_go_off(vec![Some(false), Some(false), Some(false)], "OFF")]
+    #[case::a_response_resets(
+        vec![Some(false), Some(false), Some(false), Some(true)],
+        "ON",
+    )]
+    #[case::a_response_restarts_the_count(
+        vec![Some(false), Some(false), Some(true), Some(false), Some(false)],
+        "ON",
+    )]
+    #[case::no_request_leaves_it_alone(
+        vec![Some(false), Some(false), Some(false), None],
+        "OFF",
+    )]
+    fn reachability_follows_responses(
+        #[case] responded: Vec<Option<bool>>,
+        #[case] expected: &str,
+    ) {
         let mut store = store();
-        for _ in 0_u32..3_u32 {
-            store.record(readings(vec![(SiteKey::ExportLimit, Step::Unreachable)]));
+        for outcome in responded {
+            store.record(Readings {
+                responded: outcome,
+                ..Readings::default()
+            });
         }
-        store.record(Readings::default());
-        assert_eq!(
-            view(&store, SiteKey::Reachability),
-            ("OFF".into(), "online".into())
-        );
+        assert_eq!(reachability(&store), expected);
+    }
+
+    /// A gateway with no net meter, a refused inverter list and `envoy`.
+    ///
+    /// # Arguments
+    ///
+    /// * `envoy` - Client for the gateway.
+    ///
+    /// # Returns
+    ///
+    /// The gateway.
+    fn owner_gateway(envoy: Envoy) -> Gateway {
+        Gateway {
+            envoy,
+            inverters: Vec::new(),
+            inverter_list_denied: Some(ReadError::Denied("403".into())),
+            net_meter: None,
+        }
+    }
+
+    #[rstest]
+    #[case::gateway_down(false, "OFF")]
+    #[case::every_call_fails(true, "ON")]
+    #[tokio::test]
+    async fn full_reads_drive_reachability(#[case] answers: bool, #[case] expected: &str) {
+        // An empty mock server answers 404 to every call.
+        let server = MockServer::start().await;
+        let envoy = if answers {
+            envoy_for(&server)
+        } else {
+            Envoy::builder()
+                .base_url("http://127.0.0.1:1".parse().expect("URL parses"))
+                .build()
+                .expect("test Envoy builds")
+        };
+        let gateway = owner_gateway(envoy);
+        let mut store = store();
+
+        for _ in 0_u32..3_u32 {
+            store.record(Box::pin(read(&gateway, ALL_SOURCES)).await);
+        }
+
+        assert_eq!(reachability(&store), expected);
     }
 
     #[test]
