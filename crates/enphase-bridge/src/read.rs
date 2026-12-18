@@ -184,10 +184,14 @@ pub async fn enumerate(envoy: Envoy) -> anyhow::Result<Gateway> {
 /// # Returns
 ///
 /// `true` for a refused request, `false` for token-provider and other errors.
+#[expect(
+    clippy::rest_pattern_accessible_field,
+    reason = "conflicts with unneeded_field_pattern"
+)]
 fn is_denied_status(error: &enphase_api::Error) -> bool {
     matches!(
         *error,
-        enphase_api::Error::Status { status, method: _, path: _ }
+        enphase_api::Error::Status { status, .. }
             if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN
     )
 }
@@ -846,10 +850,15 @@ mod tests {
         mount_fixture_set(&server).await;
         let envoy = envoy_for(&server);
 
-        let gateway = enumerate(envoy).await;
+        let enumerated = enumerate(envoy).await;
 
-        assert_eq!(gateway.is_ok(), starts, "{:?}", gateway.as_ref().err());
-        let Ok(gateway) = gateway else { return };
+        assert_eq!(
+            enumerated.is_ok(),
+            starts,
+            "{:?}",
+            enumerated.as_ref().err()
+        );
+        let Ok(gateway) = enumerated else { return };
         if endpoint == "/ivp/mod" {
             assert_eq!(gateway.inverters.len(), 0);
             let readings = Box::pin(read(&gateway, &[Source::InverterPower])).await;
