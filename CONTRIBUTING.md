@@ -216,6 +216,17 @@ When adding a new breaking change, follow this template in your pull request:
 
 The team will be monitoring pull requests. Do help us by keeping pull requests consistent by following the guidelines above.
 
+## Releases
+
+The library (`enphase-api`) and the MQTT bridge (`enphase-bridge`) release independently. Each push to `main` keeps one draft release PR per crate up to date, on the `release/enphase-api` and `release/enphase-bridge` branches. Each PR holds the version bump and the new changelog section.
+
+To release, edit the PR's changelog if needed, mark it ready for review, and squash-merge it. A ready bridge PR first builds the binaries for every target. Once a release PR has commits from people, the bot stops regenerating it; close it to get a fresh one.
+
+Merging tags the release, and the tag does the rest:
+
+-   `vX.Y.Z` publishes `enphase-api` to crates.io and creates the GitHub Release, marked Latest.
+-   `enphase-bridge/vX.Y.Z` builds the bridge binaries with cargo-dist and attaches them to a GitHub Release.
+
 ## API Design Guidelines
 
 When adding new API endpoints:
