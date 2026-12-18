@@ -45,6 +45,7 @@ jobs:
       - format
       - coverage
       - test
+      - scripts
 
     steps:
       - name: Failed
@@ -166,6 +167,26 @@ jobs:
 
       - name: Format
         run: cargo fmt --check
+
+  scripts:
+    name: Release scripts
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Install Bats
+        uses: bats-core/bats-action@3566550e0f594451ac0f58fcbfdeca93aa29a45e  # 4.1.0
+        with:
+          bats-version: 1.14.0
+          support-install: false
+          assert-install: false
+          detik-install: false
+          file-install: false
+
+      - name: Test
+        run: bats .github/scripts/tests
 
   coverage:
     name: Rust Coverage

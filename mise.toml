@@ -23,6 +23,9 @@ experimental = true
 "cargo:cargo-tarpaulin" = "0.37"
 "cargo:prek"            = "0.4"
 
+# Runs the release script tests in .github/scripts/tests.
+"aqua:bats-core/bats-core" = "1"
+
 [env]
 # Lets rust-analyzer use nightly-only proc-macro features on a stable toolchain.
 # rust-lang/rust-analyzer#17149
