@@ -582,11 +582,15 @@ async fn escape_hatch_rejects_other_origins(#[case] target: &str) {
     assert_eq!(provider.fetches(), 0);
 }
 
+#[rstest]
+#[case::space_and_slash("a b/c", "/ivp/x/a%20b%2Fc")]
+#[case::colon("G99-1-6:2020", "/ivp/x/G99-1-6%3A2020")]
 #[tokio::test]
-async fn segments_are_percent_encoded() {
+async fn segments_are_percent_encoded(#[case] segment: &str, #[case] encoded: &str) {
     let server = MockServer::start().await;
-    mount_get(&server, "/ivp/x/a%20b%2Fc", ResponseTemplate::new(200)).await;
-    let spec = RequestSpec::new(Method::GET, PathSpec::Segments("/ivp/x", &["a b/c"]));
+    mount_get(&server, encoded, ResponseTemplate::new(200)).await;
+    let segments = [segment];
+    let spec = RequestSpec::new(Method::GET, PathSpec::Segments("/ivp/x", &segments));
 
     test_envoy(&server)
         .execute(spec)

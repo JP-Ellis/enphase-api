@@ -8,6 +8,7 @@ use alloc::sync::Arc;
 use core::fmt;
 use core::time::Duration;
 
+use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 use reqwest::header::{CONTENT_TYPE, COOKIE, HeaderMap, HeaderValue, SET_COOKIE};
 use reqwest::multipart::{Form, Part};
 use reqwest::{Client, Method, Response, StatusCode, Url};
@@ -34,6 +35,26 @@ const CHECK_JWT_PATH: &str = "/auth/check_jwt";
 const CHECK_JWT_METHOD: Method = Method::GET;
 /// Name of the session cookie set by [`CHECK_JWT_PATH`].
 const SESSION_COOKIE: &str = "sessionId";
+/// Bytes percent-encoded in a [`PathSpec::Segments`] segment.
+///
+/// The WHATWG path-segment set used by [`Url::path_segments_mut`], plus `\`,
+/// which special URLs treat as a separator, and `:`, which the gateway
+/// encodes in the profile paths it reports.
+const SEGMENT: &AsciiSet = &CONTROLS
+    .add(b' ')
+    .add(b'"')
+    .add(b'#')
+    .add(b'<')
+    .add(b'>')
+    .add(b'?')
+    .add(b'^')
+    .add(b'`')
+    .add(b'{')
+    .add(b'}')
+    .add(b'/')
+    .add(b'%')
+    .add(b'\\')
+    .add(b':');
 /// Wait after a failed early refresh before the provider is asked again.
 const REFRESH_BACKOFF: Duration = Duration::from_secs(60);
 
@@ -367,10 +388,12 @@ impl PathSpec<'_> {
                     return Err(invalid(&"path segment cannot be empty, `.` or `..`"));
                 }
                 let mut url = base.join(prefix).map_err(|e| invalid(&e))?;
-                url.path_segments_mut()
-                    .map_err(|()| invalid(&"base URL cannot have a path"))?
-                    .pop_if_empty()
-                    .extend(segments);
+                let mut encoded = url.path().trim_end_matches('/').to_owned();
+                for segment in segments {
+                    encoded.push('/');
+                    encoded.extend(utf8_percent_encode(segment, SEGMENT));
+                }
+                url.set_path(&encoded);
                 url
             }
         };
