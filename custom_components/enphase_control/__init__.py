@@ -4,12 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from enphase_control import Auth, Controller
-from enphase_control import ConnectionError as EnphaseConnectionError
+from enphase_control import Auth, AuthenticationError, Controller, EnphaseError
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import issue_registry as ir
 
 from .const import (
@@ -85,12 +84,20 @@ async def async_remove_token_file(hass: HomeAssistant, entry_id: str) -> None:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: EnphaseConfigEntry) -> bool:
-    """Set up an Envoy from a config entry."""
-    controller = await build_controller(hass, entry)
+    """
+    Set up an Envoy from a config entry.
+
+    The identity is read without credentials, so that a refused or expired
+    token surfaces from the first refresh as a reauth.
+    """
     try:
-        device = await controller.device_info()
-    except EnphaseConnectionError as error:
-        msg = f"Cannot reach the Envoy: {error}"
+        identity = await Controller.connect(entry.data[CONF_HOST])
+        device = await identity.device_info()
+        controller = await build_controller(hass, entry)
+    except AuthenticationError as error:
+        raise ConfigEntryAuthFailed(str(error)) from error
+    except EnphaseError as error:
+        msg = f"Cannot set up the Envoy: {error}"
         raise ConfigEntryNotReady(msg) from error
     coordinator = EnphaseCoordinator(hass, entry, controller, device)
     await coordinator.async_config_entry_first_refresh()

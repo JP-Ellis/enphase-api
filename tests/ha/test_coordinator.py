@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 import pytest
@@ -47,6 +48,47 @@ async def _setup(hass: HomeAssistant, server: HTTPServer, jwt: str) -> MockConfi
     return entry
 
 
+def _reauth_entries(hass: HomeAssistant) -> list[str]:
+    return [
+        flow["context"]["entry_id"]
+        for flow in hass.config_entries.flow.async_progress()
+        if flow["context"]["source"] == SOURCE_REAUTH
+    ]
+
+
+@pytest.mark.parametrize(
+    ("jwt", "status", "state", "reauth"),
+    [
+        pytest.param(
+            make_jwt(exp=1),
+            None,
+            ConfigEntryState.SETUP_ERROR,
+            True,
+            id="expired-token",
+        ),
+        pytest.param(
+            make_jwt(),
+            {"/info": 500},
+            ConfigEntryState.SETUP_RETRY,
+            False,
+            id="info-fails",
+        ),
+    ],
+)
+async def test_setup_failure(
+    hass: HomeAssistant,
+    mount_envoy: MountEnvoy,
+    jwt: str,
+    status: Mapping[str, int] | None,
+    state: ConfigEntryState,
+    reauth: bool,
+) -> None:
+    entry = await _setup(hass, mount_envoy(status=status), jwt)
+
+    assert entry.state is state
+    assert _reauth_entries(hass) == ([entry.entry_id] if reauth else [])
+
+
 async def test_coordinator_recovers_after_outage(
     hass: HomeAssistant, socket_enabled: None, fixture_jwt: str
 ) -> None:
@@ -88,12 +130,7 @@ async def test_auth_failure_starts_reauth(
 
     await entry.runtime_data.async_refresh()
 
-    flows = hass.config_entries.flow.async_progress()
-    assert [
-        flow["context"]["entry_id"]
-        for flow in flows
-        if flow["context"]["source"] == SOURCE_REAUTH
-    ] == [entry.entry_id]
+    assert _reauth_entries(hass) == [entry.entry_id]
 
 
 @pytest.mark.parametrize(
