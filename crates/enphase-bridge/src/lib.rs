@@ -23,6 +23,7 @@ mod payload;
 mod reachability;
 mod read;
 mod state;
+mod store;
 #[cfg(test)]
 mod test_support;
 mod topics;
