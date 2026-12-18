@@ -38,8 +38,17 @@ class GridProfileSelect(EnphaseEntity, SelectEntity):
 
     @property
     def options(self) -> list[str]:
-        """The profiles the Envoy offers."""
-        return self.coordinator.data.grid_profiles or []
+        """
+        The profiles the Envoy offers.
+
+        A selected profile the Envoy does not list, such as a raw id, is
+        included so that the current selection stays a valid option.
+        """
+        options = list(self.coordinator.data.grid_profiles or [])
+        current = self.coordinator.data.grid_profile
+        if current is not None and current not in options:
+            options.append(current)
+        return options
 
     @property
     def current_option(self) -> str | None:

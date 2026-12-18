@@ -207,6 +207,27 @@ async def test_failed_command_refreshes(
     assert methods[methods.index("POST") + 1 :] == ["GET"]
 
 
+async def test_grid_profile_keeps_unlisted_selection(
+    hass: HomeAssistant,
+    httpserver: HTTPServer,
+    mount_envoy: MountEnvoy,
+    fixture_jwt: str,
+) -> None:
+    httpserver.expect_request("/installer/agf/index.json").respond_with_json(
+        {
+            "selected_profile_id": "unlisted-uuid",
+            "profiles": [{"profile_id": "AUS_A:1.2"}, {"profile_id": "AUS_B:1.2"}],
+        }
+    )
+    await _setup(hass, mount_envoy(), fixture_jwt)
+
+    state = hass.states.get(_entity_id(hass, "select", "grid_profile"))
+
+    assert state is not None
+    assert state.state == "unlisted-uuid"
+    assert state.attributes["options"] == ["AUS_A:1.2", "AUS_B:1.2", "unlisted-uuid"]
+
+
 async def test_export_limit_max_follows_options(
     hass: HomeAssistant,
     envoy_server: HTTPServer,
