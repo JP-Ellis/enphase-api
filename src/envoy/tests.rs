@@ -598,8 +598,10 @@ async fn segments_are_percent_encoded() {
 #[case::dot(&["."])]
 #[case::dot_dot(&[".."])]
 #[case::trailing_dot_dot(&["a", ".."])]
+#[case::empty(&[""])]
+#[case::trailing_empty(&["a", ""])]
 #[tokio::test]
-async fn dot_segments_are_rejected(#[case] segments: &[&str]) {
+async fn unsafe_segments_are_rejected(#[case] segments: &[&str]) {
     let server = MockServer::start().await;
     let provider = CountingProvider::new(&[token(LONG, "a")]);
     let envoy = test_envoy_with(&server, provider.clone()).await;

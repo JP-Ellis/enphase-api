@@ -339,7 +339,8 @@ impl<'a> RequestSpec<'a> {
 pub(crate) enum PathSpec<'a> {
     /// A path used exactly as given.
     Raw(&'a str),
-    /// A static prefix followed by segments, each percent-encoded.
+    /// A static prefix followed by segments, each percent-encoded. Empty,
+    /// `.` and `..` segments are rejected.
     Segments(&'static str, &'a [&'a str]),
 }
 
@@ -356,9 +357,9 @@ impl PathSpec<'_> {
             Self::Segments(prefix, segments) => {
                 if segments
                     .iter()
-                    .any(|segment| matches!(*segment, "." | ".."))
+                    .any(|segment| matches!(*segment, "" | "." | ".."))
                 {
-                    return Err(invalid(&"path segment cannot be `.` or `..`"));
+                    return Err(invalid(&"path segment cannot be empty, `.` or `..`"));
                 }
                 let mut url = base.join(prefix).map_err(|e| invalid(&e))?;
                 url.path_segments_mut()
