@@ -1,0 +1,209 @@
+---
+name: Release PR
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+# Runs never overlap, so two runs can't race on the same tag. GitHub drops
+# a pending run when a newer one queues; the newer run tags every
+# untagged version, so no release is lost.
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
+
+jobs:
+  # MARK: Tag
+
+  tag:
+    name: Tag released versions
+    if: github.repository == 'JP-Ellis/enphase-api'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Configure git identity
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "$(gh api "/users/${APP_SLUG}[bot]" --jq .id)+${APP_SLUG}[bot]@users.noreply.github.com"
+
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410  # v2.0.2
+        with:
+          cache: false
+
+      # The checkout's credentials are the App token, so the tag pushes
+      # start the release workflows.
+      - name: Tag merged releases
+        run: .github/scripts/tag-releases.sh origin enphase-api=v:published enphase-bridge=enphase-bridge/v
+
+  # MARK: Prepare
+
+  prepare:
+    name: Prepare (${{ matrix.crate }})
+    needs: tag
+    if: github.repository == 'JP-Ellis/enphase-api'
+    strategy:
+      fail-fast: false
+      matrix:
+        crate:
+          - enphase-api
+          - enphase-bridge
+    runs-on: ubuntu-latest
+    env:
+      CRATE: ${{ matrix.crate }}
+      BRANCH: release/${{ matrix.crate }}
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Resolve bot identity
+        id: bot
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          id=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)
+          echo "login=${APP_SLUG}[bot]" >> "$GITHUB_OUTPUT"
+          echo "author=${APP_SLUG}[bot] <${id}+${APP_SLUG}[bot]@users.noreply.github.com>" >> "$GITHUB_OUTPUT"
+
+      # Between a library tag and its crates.io publish, release-plz would
+      # compare main against a registry that lacks the new version. Wait for
+      # the publish instead. The bridge takes its version from tags alone.
+      - name: Check for a release still being published
+        id: lag
+        run: |
+          if [[ $CRATE != enphase-api ]]; then
+            echo "pending=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          version=$(sed -n 's/^version *= *"\(.*\)"$/\1/p' Cargo.toml | head -1)
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null \
+              && ! curl -fso /dev/null -A 'enphase-api release workflow' "https://crates.io/api/v1/crates/$CRATE/$version"; then
+            echo "pending=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$CRATE $version is tagged but not yet on crates.io; skipping until it is."
+          else
+            echo "pending=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # A release PR with commits from people is theirs: regenerating it
+      # would force-push over their edits.
+      - name: Check for manual edits
+        id: manual
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT: ${{ steps.bot.outputs.login }}
+        run: |
+          others=$(gh pr view "$BRANCH" --json state,commits --jq '
+            select(.state == "OPEN")
+            | [.commits[].authors[].login | select(. != env.BOT)] | length' 2>/dev/null || true)
+          if [[ "${others:-0}" -gt 0 ]]; then
+            echo "edited=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "edited=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Note that regeneration is paused
+        if: steps.manual.outputs.edited == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          marker='<!-- release-pr:paused -->'
+          if ! grep -qF "$marker" < <(gh pr view "$BRANCH" --json comments --jq '.comments[].body'); then
+            gh pr comment "$BRANCH" --body "$marker
+          This release PR has commits from people, so the release bot no longer regenerates it from \`main\`. Close it to get a fresh one."
+          fi
+
+      - name: Decide whether to regenerate
+        id: gate
+        if: steps.manual.outputs.edited == 'false' && steps.lag.outputs.pending == 'false'
+        run: echo "proceed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust
+        if: steps.gate.outputs.proceed == 'true'
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410  # v2.0.2
+        with:
+          cache: false
+
+      # Keep release-plz in sync with mise.toml.
+      - name: Install release-plz
+        if: steps.gate.outputs.proceed == 'true'
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02  # v2.91.1
+        with:
+          tool: release-plz@0.5.0,cargo-semver-checks
+
+      # stdout carries the version summary and any breaking-change report.
+      - name: Update version and changelog
+        if: steps.gate.outputs.proceed == 'true'
+        run: |
+          set -o pipefail
+          release-plz update -p "$CRATE" --config release-plz.toml \
+            | tee "$RUNNER_TEMP/summary.md"
+
+      - name: Describe the release
+        id: release
+        if: steps.gate.outputs.proceed == 'true'
+        run: |
+          IFS=$'\t' read -r version manifest < <(
+            cargo metadata --format-version 1 --no-deps \
+              | jq -r --arg c "$CRATE" '.packages[] | select(.name == $c) | [.version, .manifest_path] | @tsv'
+          )
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ -z $(git status --porcelain) ]]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            {
+              cat "$RUNNER_TEMP/summary.md"
+              echo
+              .github/scripts/changelog-section.sh "$(dirname "$manifest")/CHANGELOG.md" "$version"
+            } > "$RUNNER_TEMP/body.md"
+          fi
+
+      - name: Open or update the release PR
+        if: steps.release.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03  # v8.1.4
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          branch: ${{ env.BRANCH }}
+          base: main
+          draft: true
+          title: 'chore(${{ matrix.crate }}): release v${{ steps.release.outputs.version }}'
+          commit-message: 'chore(${{ matrix.crate }}): release v${{ steps.release.outputs.version }}'
+          body-path: ${{ runner.temp }}/body.md
+          author: ${{ steps.bot.outputs.author }}
+          committer: ${{ steps.bot.outputs.author }}
+
+      - name: Close a release PR with nothing to release
+        if: steps.release.outputs.changed == 'false'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: gh pr close "$BRANCH" --delete-branch 2>/dev/null || true

@@ -26,6 +26,9 @@ experimental = true
 # Runs the release script tests in .github/scripts/tests.
 "aqua:bats-core/bats-core" = "1"
 
+# Prepares release PRs; keep in sync with .github/workflows/release-pr.yml.
+"aqua:release-plz/release-plz" = "0.5.0"
+
 [env]
 # Lets rust-analyzer use nightly-only proc-macro features on a stable toolchain.
 # rust-lang/rust-analyzer#17149
