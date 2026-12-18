@@ -330,26 +330,44 @@ impl Meters {
     /// # Returns
     ///
     /// A stream of [`StreamFrame`]s. A frame that does not decode yields one
-    /// [`Error::Decode`] and the stream continues. A connection that drops
-    /// yields one error and the stream ends.
+    /// [`Error::Decode`] and the stream continues. A transport failure, a
+    /// close part-way through an event, or an event over 1 MiB yields one
+    /// error and ends the stream. A clean close ends it with no error.
     ///
     /// # Errors
     ///
     /// Returns [`Error::Status`] for a non-success status (401 or 403 when
-    /// the token's role is too low), and a transport or authentication error
-    /// if the request cannot be made.
+    /// the token's role is too low), [`Error::Decode`] when the response is
+    /// not `text/event-stream`, and a transport or authentication error if
+    /// the request cannot be made.
     #[inline]
     pub async fn stream(&self) -> Result<impl Stream<Item = Result<StreamFrame>> + Send + 'static> {
         let response = self
             .envoy
             .execute_response(RequestSpec::new(Method::GET, PathSpec::Raw(STREAM_PATH)))
             .await?;
+        if let Some(kind) = response.headers().get(reqwest::header::CONTENT_TYPE) {
+            let essence = kind
+                .to_str()
+                .unwrap_or_default()
+                .split(';')
+                .next()
+                .unwrap_or_default()
+                .trim();
+            if !essence.eq_ignore_ascii_case("text/event-stream") {
+                return Err(stream_error(format!(
+                    "expected text/event-stream, got `{essence}`"
+                )));
+            }
+        }
         let state = FrameReader {
             bytes: response
                 .bytes_stream()
                 .map(|chunk| chunk.map(|bytes| bytes.to_vec()))
                 .boxed(),
             buffer: Vec::new(),
+            scanned: 0,
+            after_cr: false,
             done: false,
         };
         Ok(stream::unfold(state, FrameReader::next_frame))
@@ -807,12 +825,22 @@ pub struct PhaseSample {
     pub f: Option<f64>,
 }
 
+/// Largest event the stream buffers before giving up on it.
+const MAX_EVENT_BYTES: usize = 1 << 20;
+
 /// Splits a server-sent event body into decoded [`StreamFrame`]s.
+///
+/// Line endings are normalised to LF as bytes arrive; CRLF and a lone CR
+/// both end a line.
 struct FrameReader {
     /// Body chunks as they arrive.
     bytes: BoxStream<'static, reqwest::Result<Vec<u8>>>,
     /// Bytes received but not yet part of a complete event.
     buffer: Vec<u8>,
+    /// Length of `buffer` already searched for an event boundary.
+    scanned: usize,
+    /// Whether the last byte received was a CR, so a following LF is dropped.
+    after_cr: bool,
     /// Whether the stream has ended or failed.
     done: bool,
 }
@@ -830,10 +858,14 @@ impl FrameReader {
             if self.done {
                 return None;
             }
+            if self.buffer.len() > MAX_EVENT_BYTES {
+                self.done = true;
+                self.buffer = Vec::new();
+                let error = stream_error(format!("event exceeds {MAX_EVENT_BYTES} bytes"));
+                return Some((Err(error), self));
+            }
             match self.bytes.next().await {
-                Some(Ok(chunk)) => self
-                    .buffer
-                    .extend(chunk.iter().copied().filter(|byte| *byte != b'\r')),
+                Some(Ok(chunk)) => self.push(&chunk),
                 Some(Err(err)) => {
                     self.done = true;
                     return Some((Err(err.into()), self));
@@ -851,11 +883,41 @@ impl FrameReader {
         }
     }
 
+    /// Append `chunk` to the buffer with its line endings normalised to LF.
+    fn push(&mut self, chunk: &[u8]) {
+        for &byte in chunk {
+            let after_cr = core::mem::replace(&mut self.after_cr, byte == b'\r');
+            match byte {
+                b'\r' => self.buffer.push(b'\n'),
+                b'\n' if after_cr => {}
+                _ => self.buffer.push(byte),
+            }
+        }
+    }
+
     /// Remove and return the next complete event from the buffer.
+    ///
+    /// The search resumes where the previous one stopped, one byte back in
+    /// case the boundary straddles it.
     fn take_event(&mut self) -> Option<String> {
-        let end = self.buffer.windows(2).position(|pair| pair == b"\n\n")?;
-        let event: Vec<u8> = self.buffer.drain(..end.saturating_add(2)).collect();
+        let from = self.scanned.saturating_sub(1);
+        let tail = self.buffer.get(from..)?;
+        let Some(offset) = tail.windows(2).position(|pair| pair == b"\n\n") else {
+            self.scanned = self.buffer.len();
+            return None;
+        };
+        let end = from.saturating_add(offset).saturating_add(2);
+        let event: Vec<u8> = self.buffer.drain(..end).collect();
+        self.scanned = 0;
         Some(String::from_utf8_lossy(&event).into_owned())
+    }
+}
+
+/// An [`Error::Decode`] for the meter stream.
+fn stream_error(message: String) -> Error {
+    Error::Decode {
+        path: STREAM_PATH.to_owned(),
+        source: message.into(),
     }
 }
 
@@ -1040,9 +1102,7 @@ mod tests {
         mount_get(
             &server,
             "/stream/meter",
-            ResponseTemplate::new(200)
-                .insert_header("content-type", "text/event-stream")
-                .set_body_string(body),
+            ResponseTemplate::new(200).set_body_raw(body, "text/event-stream"),
         )
         .await;
         let items: Vec<_> = test_envoy(&server)
@@ -1128,6 +1188,77 @@ mod tests {
             (sample.p, sample.v, sample.f),
             (Some(12.5_f64), Some(240.1_f64), None)
         );
+    }
+
+    #[tokio::test]
+    async fn stream_accepts_lone_cr_line_endings() {
+        let body = STREAM.replace('\n', "\r");
+
+        let (outcomes, _frames) = collect_stream(body).await;
+
+        assert_eq!(outcomes, ["ok", "ok", "ok"]);
+    }
+
+    #[tokio::test]
+    async fn stream_rejects_other_content_types() {
+        let server = MockServer::start().await;
+        mount_get(
+            &server,
+            "/stream/meter",
+            ResponseTemplate::new(200).set_body_raw(STREAM, "text/html"),
+        )
+        .await;
+
+        let result = test_envoy(&server).meters().stream().await;
+
+        assert_eq!(
+            result.err().map(|error| error.to_string()),
+            Some("could not decode response from /stream/meter".to_owned())
+        );
+    }
+
+    #[tokio::test]
+    async fn stream_ends_on_an_event_that_never_finishes() {
+        use futures_util::StreamExt as _;
+        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("listener binds");
+        let addr = listener.local_addr().expect("listener has an address");
+        tokio::spawn(async move {
+            let (mut socket, _peer) = listener.accept().await.expect("client connects");
+            let mut request = [0_u8; 1024];
+            let _read = socket.read(&mut request).await.expect("request arrives");
+            let head = "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\n\r\ndata: ";
+            if socket.write_all(head.as_bytes()).await.is_err() {
+                return;
+            }
+            // 2 MiB of one event, then the connection stays open.
+            let chunk = vec![b'x'; 64 * 1024];
+            for _ in 0..32_u8 {
+                if socket.write_all(&chunk).await.is_err() {
+                    return;
+                }
+            }
+            tokio::time::sleep(core::time::Duration::from_secs(60)).await;
+        });
+        let envoy = crate::envoy::Envoy::builder()
+            .base_url(format!("http://{addr}").parse().expect("valid url"))
+            .build()
+            .expect("envoy builds");
+        let frames = envoy.meters().stream().await.expect("stream opens");
+
+        let items: Vec<_> =
+            tokio::time::timeout(core::time::Duration::from_secs(10), frames.collect())
+                .await
+                .expect("stream ends while the connection is open");
+
+        let outcomes: Vec<_> = items
+            .into_iter()
+            .map(|item| item.map_or_else(|error| error.to_string(), |_frame| "ok".to_owned()))
+            .collect();
+        assert_eq!(outcomes, ["could not decode response from /stream/meter"]);
     }
 
     #[tokio::test]
