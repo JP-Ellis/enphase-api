@@ -1,5 +1,7 @@
 //! Python bindings for the Enphase Envoy API client.
 
+pub mod controls;
+
 use pyo3::prelude::*;
 
 /// The native half of the `enphase_control` package.
