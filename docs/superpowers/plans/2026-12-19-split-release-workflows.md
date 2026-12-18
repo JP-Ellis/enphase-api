@@ -90,7 +90,7 @@ For each crate argument, the script runs in this order:
 -   [ ] **Step 1: Rewrite `[workspace]` and add package sections.** Keep the existing `[changelog]` header, body and parsers. Set:
     -   `[workspace]`: `git_tag_enable = false`, `git_release_enable = false`, `publish = false`, `changelog_update = true`, `semver_check = true`. Delete `pr_draft` and `publish_allow_dirty`.
     -   `[[package]] name = "enphase-api"`: `git_tag_name = "v{{ version }}"`, `changelog_path = "CHANGELOG.md"`.
-    -   `[[package]] name = "enphase-bridge"`: `git_only = true`, `git_tag_name = "enphase-bridge/v{{ version }}"`, `changelog_path = "crates/enphase-bridge/CHANGELOG.md"`, `changelog_include = ["enphase-api"]`.
+    -   `[[package]] name = "enphase-bridge"`: `git_only = true`, `git_tag_name = "enphase-bridge/v{{ version }}"`, `changelog_path = "crates/enphase-bridge/CHANGELOG.md"`. The bridge's `enphase-api` dependency gains `version = "1.0.0"`, so a library release PR updates it and releases the bridge.
     -   Remove `[changelog].tag_pattern` if release-plz derives tags from `git_tag_name`. Otherwise move it per package. Check the release-plz config docs.
     -   Add a header comment: `.github/workflows/release-pr.yml` runs `update` per crate, `tag-releases.sh` creates tags, and tag workflows release.
 

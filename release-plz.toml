@@ -18,13 +18,13 @@ git_tag_name   = "v{{ version }}"
 name           = "enphase-api"
 
 [[package]]
-# The bridge is not on crates.io, so its version comes from its tags. Library
-# changes ship in the bridge too, so they release it as well.
-changelog_include = ["enphase-api"]
-changelog_path    = "crates/enphase-bridge/CHANGELOG.md"
-git_only          = true
-git_tag_name      = "enphase-bridge/v{{ version }}"
-name              = "enphase-bridge"
+# The bridge is not on crates.io, so its version comes from its tags. A
+# library release updates the bridge's `enphase-api` version requirement,
+# which releases the bridge too.
+changelog_path = "crates/enphase-bridge/CHANGELOG.md"
+git_only       = true
+git_tag_name   = "enphase-bridge/v{{ version }}"
+name           = "enphase-bridge"
 
 [changelog]
 protect_breaking_commits = true
@@ -35,8 +35,14 @@ commit_preprocessors     = [
 commit_parsers           = [
   # Skip dependency-only chore/fix commits (e.g. from Renovate)
   { message = '^(chore|fix)\(deps.*\)', skip = true },
-  # Skip release PR commits; the bridge's also touch the root Cargo.lock
-  { message = '^chore\(enphase-(api|bridge)\): release v', skip = true },
+  # Skip bridge release commits, which touch the root Cargo.lock. A library
+  # release commit reaches only the bridge changelog: the library's own
+  # changelog starts after it.
+  { message = '^chore\(enphase-bridge\): release v', skip = true },
+  {
+    group   = "<!-- 02 -->📦 enphase-api",
+    message = '^chore\(enphase-api\): release v'
+  },
   # Group commits by type
   { group = "<!-- 00 -->🚀 Features", message = "^feat" },
   { group = "<!-- 01 -->🐛 Bug Fixes", message = "^fix" },
