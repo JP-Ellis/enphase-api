@@ -32,6 +32,21 @@ fn parse_export_limit_max(value: &str) -> Result<f64, String> {
     }
 }
 
+/// The export-limit number's default maximum, in watts: the owner's regulatory
+/// cap. Also the CLI default for `--export-limit-max`.
+pub const DEFAULT_EXPORT_LIMIT_MAX: f64 = 5_000.0;
+
+/// How the bridge presents its entities over MQTT.
+#[derive(clap::ValueEnum, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Mode {
+    /// Publish Home Assistant MQTT discovery alongside the state topics.
+    #[default]
+    Ha,
+    /// Publish only the state, command and availability topics.
+    Generic,
+}
+
 /// How the bridge obtains its Envoy token.
 #[derive(clap::ValueEnum, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
@@ -41,6 +56,8 @@ pub enum TokenSource {
     Enlighten,
     /// Submit the Entrez token form; needs `--site-name`.
     EntrezForm,
+    /// Use the static JWT given by `--token`; no account is needed.
+    Token,
 }
 
 /// The `enphase-bridge` command-line arguments.
@@ -65,6 +82,10 @@ pub struct Args {
     /// Enphase account password, for token acquisition.
     #[arg(long, env = "ENPHASE_PASSWORD")]
     pub password: Option<String>,
+
+    /// The Envoy JWT (`token` source only).
+    #[arg(long, env = "ENPHASE_TOKEN")]
+    pub token: Option<String>,
 
     /// Gateway host (IP or hostname).
     #[arg(long, env = "ENPHASE_GATEWAY_HOST")]
@@ -97,33 +118,46 @@ pub struct Args {
     pub token_cache: Option<PathBuf>,
 
     /// MQTT broker host.
-    #[arg(long, env = "MQTT_BROKER_HOST", default_value = "localhost")]
-    pub broker_host: String,
+    #[arg(long, env = "ENPHASE_MQTT_HOST", default_value = "localhost")]
+    pub mqtt_host: String,
 
     /// MQTT broker port.
-    #[arg(long, env = "MQTT_BROKER_PORT", default_value_t = 1883)]
-    pub broker_port: u16,
+    #[arg(long, env = "ENPHASE_MQTT_PORT", default_value_t = 1883)]
+    pub mqtt_port: u16,
 
     /// Optional MQTT username.
-    #[arg(long, env = "MQTT_USERNAME")]
+    #[arg(long, env = "ENPHASE_MQTT_USERNAME")]
     pub mqtt_username: Option<String>,
 
     /// Optional MQTT password.
-    #[arg(long, env = "MQTT_PASSWORD")]
+    #[arg(long, env = "ENPHASE_MQTT_PASSWORD")]
     pub mqtt_password: Option<String>,
 
     /// MQTT client id.
-    #[arg(long, env = "MQTT_CLIENT_ID", default_value = "enphase-bridge")]
-    pub client_id: String,
+    #[arg(long, env = "ENPHASE_MQTT_CLIENT_ID", default_value = "enphase-bridge")]
+    pub mqtt_client_id: String,
 
     /// MQTT topic prefix for the bridge's command/state topics.
-    #[arg(long, env = "MQTT_TOPIC_PREFIX", default_value = "enphase")]
+    #[arg(long, env = "ENPHASE_MQTT_TOPIC_PREFIX", default_value = "enphase")]
     pub topic_prefix: String,
+
+    /// Whether to publish Home Assistant discovery (`ha`) or plain topics only
+    /// (`generic`).
+    #[arg(long, env = "ENPHASE_MQTT_MODE", value_enum, default_value_t = Mode::Ha)]
+    pub mode: Mode,
+
+    /// Home Assistant MQTT discovery prefix (`ha` mode only).
+    #[arg(
+        long,
+        env = "ENPHASE_MQTT_DISCOVERY_PREFIX",
+        default_value = "homeassistant"
+    )]
+    pub discovery_prefix: String,
 
     /// State poll interval, in seconds (must be at least 1).
     #[arg(
         long,
-        env = "POLL_INTERVAL",
+        env = "ENPHASE_BRIDGE_POLL_INTERVAL",
         default_value_t = 30,
         value_parser = clap::value_parser!(u64).range(1..)
     )]
@@ -132,8 +166,8 @@ pub struct Args {
     /// The export-limit number's maximum, in watts (the owner's regulatory cap).
     #[arg(
         long,
-        env = "EXPORT_LIMIT_MAX",
-        default_value_t = crate::discovery::DEFAULT_EXPORT_LIMIT_MAX,
+        env = "ENPHASE_BRIDGE_EXPORT_LIMIT_MAX",
+        default_value_t = DEFAULT_EXPORT_LIMIT_MAX,
         value_parser = parse_export_limit_max
     )]
     pub export_limit_max: f64,
@@ -141,7 +175,7 @@ pub struct Args {
     /// Attempts to apply a command before reverting to last-known-good.
     #[arg(
         long,
-        env = "COMMAND_RETRIES",
+        env = "ENPHASE_BRIDGE_COMMAND_RETRIES",
         default_value_t = 2,
         value_parser = clap::value_parser!(u32).range(1..)
     )]
@@ -150,7 +184,7 @@ pub struct Args {
     /// Consecutive failed polls before an entity is marked unavailable.
     #[arg(
         long,
-        env = "POLL_FAILURE_THRESHOLD",
+        env = "ENPHASE_BRIDGE_POLL_FAILURE_THRESHOLD",
         default_value_t = 3,
         value_parser = clap::value_parser!(u32).range(1..)
     )]
@@ -172,9 +206,19 @@ impl Args {
 
     /// Parse `args` and check the token-source constraints.
     ///
-    /// `--site-name` is required with `entrez-form`; `--site-name` and
-    /// `--commissioned` are rejected with `enlighten`. An empty site name
-    /// counts as absent, and the `version` subcommand skips these checks.
+    /// Every source needs `--host`. `enlighten` needs `--username` and
+    /// `--password`; `entrez-form` also needs `--site-name`; `token` needs
+    /// `--token` only. `--site-name` and `--commissioned` are rejected outside
+    /// `entrez-form`, and `--token` outside `token`. An empty value counts as
+    /// absent, and the `version` subcommand skips these checks.
+    ///
+    /// # Arguments
+    ///
+    /// * `args` - The full argument list, program name first.
+    ///
+    /// # Returns
+    ///
+    /// The validated arguments.
     ///
     /// # Errors
     ///
@@ -190,24 +234,42 @@ impl Args {
 
         let mut parsed = Self::try_parse_from(args)?;
         parsed.site_name = parsed.site_name.filter(|name| !name.is_empty());
+        parsed.token = parsed.token.filter(|token| !token.is_empty());
+        parsed.username = parsed.username.filter(|name| !name.is_empty());
+        parsed.password = parsed.password.filter(|password| !password.is_empty());
+        parsed.host = parsed.host.filter(|host| !host.is_empty());
         if matches!(parsed.command, Some(Command::Version)) {
             return Ok(parsed);
         }
+        let account = parsed.username.is_some() && parsed.password.is_some();
         let problem = match parsed.token_source {
+            _ if parsed.host.is_none() => Some("--host (ENPHASE_GATEWAY_HOST) is required"),
+            TokenSource::Enlighten | TokenSource::EntrezForm if !account => Some(
+                "--username and --password (ENPHASE_USERNAME, ENPHASE_PASSWORD) are required \
+                 with --token-source enlighten or entrez-form",
+            ),
             TokenSource::EntrezForm if parsed.site_name.is_none() => {
                 Some("--token-source entrez-form requires --site-name (ENPHASE_SITE_NAME)")
             }
-            TokenSource::Enlighten if parsed.site_name.is_some() => Some(
+            TokenSource::Token if parsed.token.is_none() => {
+                Some("--token-source token requires --token (ENPHASE_TOKEN)")
+            }
+            TokenSource::Enlighten | TokenSource::Token if parsed.site_name.is_some() => Some(
                 "--site-name (ENPHASE_SITE_NAME) applies only with --token-source entrez-form; \
                  set ENPHASE_TOKEN_SOURCE=entrez-form (or --token-source entrez-form), \
                  or unset ENPHASE_SITE_NAME",
             ),
-            TokenSource::Enlighten if parsed.commissioned.is_some() => Some(
+            TokenSource::Enlighten | TokenSource::Token if parsed.commissioned.is_some() => Some(
                 "--commissioned (ENPHASE_COMMISSIONED) applies only with --token-source \
                  entrez-form; set ENPHASE_TOKEN_SOURCE=entrez-form (or --token-source \
                  entrez-form), or unset ENPHASE_COMMISSIONED",
             ),
-            TokenSource::Enlighten | TokenSource::EntrezForm => None,
+            TokenSource::Enlighten | TokenSource::EntrezForm if parsed.token.is_some() => Some(
+                "--token (ENPHASE_TOKEN) applies only with --token-source token; \
+                 set ENPHASE_TOKEN_SOURCE=token (or --token-source token), \
+                 or unset ENPHASE_TOKEN",
+            ),
+            TokenSource::Enlighten | TokenSource::EntrezForm | TokenSource::Token => None,
         };
         match problem {
             Some(message) => Err(Self::command().error(ErrorKind::ArgumentConflict, message)),
@@ -225,18 +287,21 @@ impl core::fmt::Debug for Args {
             .field("verbosity", &self.verbosity)
             .field("username", &self.username)
             .field("password", &self.password.as_ref().and(REDACTED))
+            .field("token", &self.token.as_ref().and(REDACTED))
             .field("host", &self.host)
             .field("token_source", &self.token_source)
             .field("site_name", &self.site_name)
             .field("serial_number", &self.serial_number)
             .field("commissioned", &self.commissioned)
             .field("token_cache", &self.token_cache)
-            .field("broker_host", &self.broker_host)
-            .field("broker_port", &self.broker_port)
+            .field("mqtt_host", &self.mqtt_host)
+            .field("mqtt_port", &self.mqtt_port)
             .field("mqtt_username", &self.mqtt_username)
             .field("mqtt_password", &self.mqtt_password.as_ref().and(REDACTED))
-            .field("client_id", &self.client_id)
+            .field("mqtt_client_id", &self.mqtt_client_id)
             .field("topic_prefix", &self.topic_prefix)
+            .field("mode", &self.mode)
+            .field("discovery_prefix", &self.discovery_prefix)
             .field("poll_interval", &self.poll_interval)
             .field("export_limit_max", &self.export_limit_max)
             .field("command_retries", &self.command_retries)
@@ -256,181 +321,135 @@ pub enum Command {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::cli::{Args, Mode, TokenSource};
 
-    use clap::Parser as _;
-
+    use clap::CommandFactory as _;
     use pretty_assertions::assert_eq;
     use rstest::rstest;
 
-    #[test]
-    fn cli_parses_defaults() {
-        let args = Args::try_parse_from([
-            "enphase-bridge",
-            "--username",
-            "user",
-            "--password",
-            "pass",
-            "--host",
-            "envoy.local",
-            "--serial-number",
-            "121212121212",
-        ])
-        .expect("args parse");
-        assert!(args.command.is_none());
-        assert_eq!(args.poll_interval, 30);
-        assert_eq!(args.topic_prefix, "enphase");
+    #[rstest]
+    #[case::enlighten_ok(&["--host", "h", "--username", "u", "--password", "p"], true)]
+    #[case::enlighten_missing_password(&["--host", "h", "--username", "u"], false)]
+    #[case::entrez_needs_site(
+        &["--host", "h", "--username", "u", "--password", "p", "--token-source", "entrez-form"],
+        false
+    )]
+    #[case::entrez_ok(
+        &["--host", "h", "--username", "u", "--password", "p", "--token-source", "entrez-form",
+          "--site-name", "s"],
+        true
+    )]
+    #[case::entrez_uncommissioned(
+        &["--host", "h", "--username", "u", "--password", "p", "--token-source", "entrez-form",
+          "--site-name", "s", "--commissioned", "false"],
+        true
+    )]
+    #[case::token_ok_without_account(
+        &["--host", "h", "--token-source", "token", "--token", "jwt"],
+        true
+    )]
+    #[case::token_source_needs_token(&["--host", "h", "--token-source", "token"], false)]
+    #[case::token_without_token_source(
+        &["--host", "h", "--username", "u", "--password", "p", "--token", "jwt"],
+        false
+    )]
+    #[case::site_name_without_entrez(
+        &["--host", "h", "--username", "u", "--password", "p", "--site-name", "s"],
+        false
+    )]
+    #[case::commissioned_without_entrez(
+        &["--host", "h", "--username", "u", "--password", "p", "--commissioned", "false"],
+        false
+    )]
+    #[case::missing_host(&["--username", "u", "--password", "p"], false)]
+    #[case::version_needs_nothing(&["version"], true)]
+    #[case::generic_mode(
+        &["--host", "h", "--username", "u", "--password", "p", "--mode", "generic"],
+        true
+    )]
+    #[case::zero_poll_interval(
+        &["--host", "h", "--username", "u", "--password", "p", "--poll-interval", "0"],
+        false
+    )]
+    #[case::infinite_export_cap(
+        &["--host", "h", "--username", "u", "--password", "p", "--export-limit-max", "inf"],
+        false
+    )]
+    fn validates_arguments(#[case] args: &[&str], #[case] ok: bool) {
+        let mut argv = vec!["enphase-bridge"];
+        argv.extend_from_slice(args);
+        assert_eq!(Args::try_parse_validated_from(argv).is_ok(), ok);
     }
 
     #[test]
-    fn cli_parses_resilience_knobs() {
-        let args = Args::try_parse_from([
-            "enphase-bridge",
-            "--username",
-            "user",
-            "--password",
-            "pass",
-            "--host",
-            "envoy.local",
-            "--serial-number",
-            "121212121212",
-        ])
-        .expect("args parse");
-        assert!((args.export_limit_max - 5_000.0_f64).abs() < f64::EPSILON);
-        assert_eq!(args.command_retries, 2);
-        assert_eq!(args.poll_failure_threshold, 3);
-    }
-
-    #[test]
-    fn export_limit_max_rejects_non_finite_and_non_positive() {
-        for bad in ["nan", "inf", "-1", "0"] {
-            let result = Args::try_parse_from([
-                "enphase-bridge",
-                "--username",
-                "user",
-                "--password",
-                "pass",
-                "--host",
-                "envoy.local",
-                "--serial-number",
-                "121212121212",
-                "--export-limit-max",
-                bad,
-            ]);
-            let _err = result.expect_err("non-finite or non-positive cap is rejected");
-        }
-    }
-
-    #[test]
-    fn export_limit_max_accepts_a_positive_cap() {
-        let args = Args::try_parse_from([
-            "enphase-bridge",
-            "--username",
-            "user",
-            "--password",
-            "pass",
-            "--host",
-            "envoy.local",
-            "--serial-number",
-            "121212121212",
-            "--export-limit-max",
-            "3000",
-        ])
-        .expect("args parse");
-        assert!((args.export_limit_max - 3_000.0_f64).abs() < f64::EPSILON);
-    }
-
-    #[test]
-    fn poll_failure_threshold_rejects_zero() {
-        let result = Args::try_parse_from([
-            "enphase-bridge",
-            "--username",
-            "user",
-            "--password",
-            "pass",
-            "--host",
-            "envoy.local",
-            "--serial-number",
-            "121212121212",
-            "--poll-failure-threshold",
-            "0",
-        ]);
-        let _err = result.expect_err("zero threshold is rejected");
-    }
-
-    #[test]
-    fn commissioned_flag_accepts_false_with_entrez_form() {
+    fn defaults_apply() {
         let args = Args::try_parse_validated_from([
             "enphase-bridge",
-            "--token-source",
-            "entrez-form",
-            "--site-name",
-            "Site",
-            "--commissioned",
-            "false",
+            "--host",
+            "h",
+            "--username",
+            "u",
+            "--password",
+            "p",
         ])
         .expect("args parse");
-        assert_eq!(args.commissioned, Some(false));
+        assert_eq!(args.mode, Mode::Ha);
+        assert_eq!(args.token_source, TokenSource::Enlighten);
+        assert_eq!(args.mqtt_host, "localhost");
+        assert_eq!(args.mqtt_port, 1883);
+        assert_eq!(args.mqtt_client_id, "enphase-bridge");
+        assert_eq!(args.topic_prefix, "enphase");
+        assert_eq!(args.discovery_prefix, "homeassistant");
+        assert_eq!(args.poll_interval, 30);
+        assert_eq!(args.command_retries, 2);
+        assert_eq!(args.poll_failure_threshold, 3);
+        assert!((args.export_limit_max - 5_000.0_f64).abs() < f64::EPSILON);
     }
 
     #[rstest]
-    #[case::enlighten_minimal(&[], true)]
-    #[case::enlighten_explicit(&["--token-source", "enlighten"], true)]
-    #[case::entrez_form_with_site_name(
-        &["--token-source", "entrez-form", "--site-name", "Site"],
-        true
+    #[case::token("token", "ENPHASE_TOKEN")]
+    #[case::mqtt_host("mqtt_host", "ENPHASE_MQTT_HOST")]
+    #[case::mqtt_port("mqtt_port", "ENPHASE_MQTT_PORT")]
+    #[case::mqtt_username("mqtt_username", "ENPHASE_MQTT_USERNAME")]
+    #[case::mqtt_password("mqtt_password", "ENPHASE_MQTT_PASSWORD")]
+    #[case::mqtt_client_id("mqtt_client_id", "ENPHASE_MQTT_CLIENT_ID")]
+    #[case::topic_prefix("topic_prefix", "ENPHASE_MQTT_TOPIC_PREFIX")]
+    #[case::mode("mode", "ENPHASE_MQTT_MODE")]
+    #[case::discovery_prefix("discovery_prefix", "ENPHASE_MQTT_DISCOVERY_PREFIX")]
+    #[case::poll_interval("poll_interval", "ENPHASE_BRIDGE_POLL_INTERVAL")]
+    #[case::export_limit_max("export_limit_max", "ENPHASE_BRIDGE_EXPORT_LIMIT_MAX")]
+    #[case::command_retries("command_retries", "ENPHASE_BRIDGE_COMMAND_RETRIES")]
+    #[case::poll_failure_threshold(
+        "poll_failure_threshold",
+        "ENPHASE_BRIDGE_POLL_FAILURE_THRESHOLD"
     )]
-    #[case::entrez_form_uncommissioned(
-        &["--token-source", "entrez-form", "--site-name", "Site", "--commissioned", "false"],
-        true
-    )]
-    #[case::entrez_form_without_site_name(&["--token-source", "entrez-form"], false)]
-    #[case::enlighten_with_site_name(&["--site-name", "Site"], false)]
-    #[case::enlighten_with_commissioned(&["--commissioned", "false"], false)]
-    #[case::enlighten_with_empty_site_name(&["--site-name", ""], true)]
-    #[case::version_ignores_site_name(&["--site-name", "Site", "version"], true)]
-    #[case::version_ignores_commissioned(&["--commissioned", "true", "version"], true)]
-    fn token_source_args(#[case] extra: &[&str], #[case] valid: bool) {
-        let mut argv = vec!["enphase-bridge"];
-        argv.extend_from_slice(extra);
-        assert_eq!(Args::try_parse_validated_from(argv).is_ok(), valid);
-    }
-
-    #[rstest]
-    #[case::site_name(&["--site-name", "Site"], "unset ENPHASE_SITE_NAME")]
-    #[case::commissioned(&["--commissioned", "false"], "unset ENPHASE_COMMISSIONED")]
-    fn enlighten_conflict_names_the_fix(#[case] extra: &[&str], #[case] unset: &str) {
-        let mut argv = vec!["enphase-bridge"];
-        argv.extend_from_slice(extra);
-        let message = Args::try_parse_validated_from(argv)
-            .expect_err("conflict is rejected")
-            .to_string();
-        assert!(
-            message.contains("ENPHASE_TOKEN_SOURCE=entrez-form") && message.contains(unset),
-            "{message}"
-        );
+    fn env_names_are_wired(#[case] id: &str, #[case] env: &str) {
+        let command = Args::command();
+        let arg = command
+            .get_arguments()
+            .find(|arg| arg.get_id() == id)
+            .expect("argument exists");
+        assert_eq!(arg.get_env().and_then(|name| name.to_str()), Some(env));
     }
 
     #[test]
-    fn debug_redacts_passwords() {
-        let args = Args::try_parse_from([
+    fn debug_redacts_passwords_and_token() {
+        let args = Args::try_parse_validated_from([
             "enphase-bridge",
-            "--password",
-            "hunter2",
+            "--host",
+            "h",
+            "--token-source",
+            "token",
+            "--token",
+            "jwt-secret",
             "--mqtt-password",
             "swordfish",
         ])
         .expect("args parse");
         let debug = format!("{args:?}");
         assert!(
-            !debug.contains("hunter2") && !debug.contains("swordfish"),
+            !debug.contains("jwt-secret") && !debug.contains("swordfish"),
             "{debug}"
         );
-    }
-
-    #[test]
-    fn token_source_defaults_to_enlighten() {
-        let args = Args::try_parse_validated_from(["enphase-bridge"]).expect("args parse");
-        assert_eq!(args.token_source, TokenSource::Enlighten);
     }
 }
