@@ -9,6 +9,7 @@ EnvironmentFile=/etc/conf.d/enphase-bridge
 
 ExecStart=/usr/local/bin/enphase-bridge -v
 Restart=on-failure
+RestartSec=30
 
 [Install]
 WantedBy=default.target

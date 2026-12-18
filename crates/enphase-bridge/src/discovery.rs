@@ -8,10 +8,6 @@ use serde_json::json;
 
 use crate::topics::BridgeTopics;
 
-/// The default export-limit `number` maximum, in watts: the owner's regulatory
-/// cap. Also the CLI default for `--export-limit-max`.
-pub(crate) const DEFAULT_EXPORT_LIMIT_MAX: f64 = 5_000.0;
-
 /// A single retained MQTT discovery message: a config topic and its JSON
 /// payload.
 #[derive(Debug, Clone)]
