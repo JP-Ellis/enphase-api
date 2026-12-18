@@ -159,6 +159,11 @@ mod tests {
     use crate::store::PublishMessage;
     use crate::topics::Topics;
 
+    /// The fixture gateway's identity.
+    ///
+    /// # Returns
+    ///
+    /// Its serial, firmware and part number.
     fn gateway() -> GatewayInfo {
         GatewayInfo {
             serial: "121212121212".to_owned(),
@@ -167,10 +172,24 @@ mod tests {
         }
     }
 
+    /// The fixture gateway's grid profiles.
+    ///
+    /// # Returns
+    ///
+    /// Two profile ids.
     fn profiles() -> Vec<String> {
         vec!["AUS_A:1.2".to_owned(), "AUS_B:1.2".to_owned()]
     }
 
+    /// Discovery for a gateway with one microinverter.
+    ///
+    /// # Arguments
+    ///
+    /// * `profiles` - Grid profiles to offer.
+    ///
+    /// # Returns
+    ///
+    /// The entity table and its discovery messages.
     fn all_messages(profiles: &[String]) -> (Vec<EntitySpec>, Vec<PublishMessage>) {
         let specs = crate::entity::entities(&["482212345678".to_owned()], 5000.0);
         let msgs = discovery_messages(

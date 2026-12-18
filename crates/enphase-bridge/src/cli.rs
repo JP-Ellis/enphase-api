@@ -67,7 +67,7 @@ pub enum TokenSource {
 /// startup. A subcommand such as `version` needs none of them.
 #[derive(clap::Parser)]
 #[command(name = "enphase-bridge")]
-#[command(about = "Enphase ↔ MQTT bridge for Home Assistant")]
+#[command(about = "Enphase ↔ MQTT bridge with optional Home Assistant discovery")]
 #[command(version = Version::default())]
 #[non_exhaustive]
 pub struct Args {
@@ -198,6 +198,10 @@ pub struct Args {
 impl Args {
     /// Parse the process arguments and exit with a usage error if they are
     /// inconsistent.
+    ///
+    /// # Returns
+    ///
+    /// The validated arguments; exits the process on a usage error.
     #[inline]
     #[must_use]
     pub fn parse_validated() -> Self {

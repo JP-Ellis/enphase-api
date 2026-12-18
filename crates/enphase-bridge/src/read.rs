@@ -733,17 +733,41 @@ mod tests {
     use crate::test_support::{envoy_for, fixture_response, mount_fixture_set, mount_get};
 
     /// Shorthand for a site entity key.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The site entity.
+    ///
+    /// # Returns
+    ///
+    /// The entity key.
     fn site(key: SiteKey) -> EntityKey {
         EntityKey::Site(key)
     }
 
     /// A readable payload.
+    ///
+    /// # Arguments
+    ///
+    /// * `payload` - Payload text.
+    ///
+    /// # Returns
+    ///
+    /// The successful reading.
     #[expect(clippy::unnecessary_wraps, reason = "builds the expected `Reading`")]
     fn value(payload: &str) -> Reading {
         Ok(Some(payload.to_owned()))
     }
 
     /// A gateway with no inverters and no net meter.
+    ///
+    /// # Arguments
+    ///
+    /// * `envoy` - Client for the gateway.
+    ///
+    /// # Returns
+    ///
+    /// The gateway.
     fn bare_gateway(envoy: Envoy) -> Gateway {
         Gateway {
             envoy,
@@ -849,6 +873,15 @@ mod tests {
     struct ExpiredToken;
 
     impl TokenProvider for ExpiredToken {
+        /// Fail with an expired token.
+        ///
+        /// # Returns
+        ///
+        /// A future that fails.
+        ///
+        /// # Errors
+        ///
+        /// Always returns [`enphase_api::Error::TokenExpired`].
         fn fetch(&self) -> Pin<Box<dyn Future<Output = enphase_api::Result<Token>> + Send + '_>> {
             Box::pin(async {
                 Err(enphase_api::Error::TokenExpired {

@@ -27,6 +27,11 @@ const FIXTURE_SET: &[(&str, &str)] = &[
 /// # Returns
 ///
 /// A response carrying the fixture's status code and body.
+///
+/// # Panics
+///
+/// Panics when the fixture is missing, is not JSON, or lacks a `status_code`
+/// or `body`.
 pub(crate) fn fixture_response(name: &str) -> ResponseTemplate {
     let file = format!(
         "{}/../../fixtures/envoy/{name}.json",
@@ -81,6 +86,10 @@ pub(crate) async fn mount_fixture_set(server: &MockServer) {
 /// # Returns
 ///
 /// The client.
+///
+/// # Panics
+///
+/// Panics when the server URI does not parse or the client does not build.
 pub(crate) fn envoy_for(server: &MockServer) -> Envoy {
     let url = server.uri().parse().expect("mock server URI is a URL");
     Envoy::builder()
