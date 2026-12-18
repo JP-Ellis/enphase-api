@@ -5,10 +5,15 @@
 //! over an unbounded channel, so it never waits on the worker. The **worker**
 //! owns the gateway and the entity store: it polls on an interval, applies
 //! commands one at a time and publishes. Gateway I/O happens only in the worker,
-//! so a slow gateway never stops the event loop being polled. The worker
-//! publishes nothing while the broker is disconnected, so rumqttc's bounded
-//! request queue cannot fill during an outage.
+//! so a slow gateway never stops the event loop being polled.
+//!
+//! The driver owns the shared connection flag: it sets it on `ConnAck` and
+//! clears it on the first error of an outage. The worker checks the flag before
+//! every message and only ever queues with `try_publish`. It never parks inside
+//! rumqttc's bounded request queue, which stops draining during an outage.
 
+use alloc::sync::Arc;
+use core::sync::atomic::{AtomicBool, Ordering};
 use core::time::Duration;
 
 use rumqttc::{AsyncClient, Event, EventLoop, LastWill, MqttOptions, Packet, QoS};
@@ -36,8 +41,12 @@ const MAX_BACKOFF: Duration = Duration::from_secs(60);
 /// Capacity of rumqttc's request queue.
 ///
 /// The connection gate keeps the worker from publishing while the queue
-/// cannot drain, so this only absorbs the reconnect burst.
+/// cannot drain, so this only absorbs bursts.
 const CLIENT_CAPACITY: usize = 256;
+/// Wait between attempts to queue a message while the request queue is full.
+const PUBLISH_RETRY_DELAY: Duration = Duration::from_millis(100);
+/// Attempts to queue one message before the rest of its batch is dropped.
+const PUBLISH_ATTEMPTS: u32 = 50;
 /// MQTT keep-alive interval.
 const KEEP_ALIVE: Duration = Duration::from_secs(30);
 
@@ -45,7 +54,7 @@ const KEEP_ALIVE: Duration = Duration::from_secs(30);
 ///
 /// [`AsyncClient`] implements it at `QoS` 1; tests use a recording fake.
 pub(crate) trait MqttClient {
-    /// Publish one message.
+    /// Queue one message without waiting for queue space.
     ///
     /// # Arguments
     ///
@@ -53,14 +62,14 @@ pub(crate) trait MqttClient {
     ///
     /// # Returns
     ///
-    /// `Ok` once the client accepted the message.
+    /// `Ok` once the client queued the message.
     ///
     /// # Errors
     ///
-    /// Returns an error when the client rejects the message.
+    /// Returns an error when the queue is full or closed.
     async fn publish(&self, message: PublishMessage) -> anyhow::Result<()>;
 
-    /// Subscribe to a topic filter.
+    /// Queue a subscription without waiting for queue space.
     ///
     /// # Arguments
     ///
@@ -68,31 +77,30 @@ pub(crate) trait MqttClient {
     ///
     /// # Returns
     ///
-    /// `Ok` once the client accepted the subscription.
+    /// `Ok` once the client queued the subscription.
     ///
     /// # Errors
     ///
-    /// Returns an error when the client rejects the subscription.
+    /// Returns an error when the queue is full or closed.
     async fn subscribe(&self, filter: String) -> anyhow::Result<()>;
 }
 
+/// Both methods use rumqttc's `try_*` calls. The queue drains only while the
+/// driver polls a live connection, so an awaited send could wait out a whole
+/// outage, and from the driver itself it could never end.
 impl MqttClient for AsyncClient {
-    async fn publish(&self, message: PublishMessage) -> anyhow::Result<()> {
-        Self::publish(
-            self,
-            message.topic,
-            QoS::AtLeastOnce,
-            message.retain,
-            message.payload,
+    fn publish(&self, message: PublishMessage) -> impl Future<Output = anyhow::Result<()>> {
+        core::future::ready(
+            self.try_publish(
+                message.topic,
+                QoS::AtLeastOnce,
+                message.retain,
+                message.payload,
+            )
+            .map_err(anyhow::Error::from),
         )
-        .await?;
-        Ok(())
     }
 
-    /// Queue the subscription without waiting for queue space.
-    ///
-    /// The driver calls this, and the driver is the only task that drains the
-    /// queue, so waiting for space here could never end.
     fn subscribe(&self, filter: String) -> impl Future<Output = anyhow::Result<()>> {
         core::future::ready(
             self.try_subscribe(filter, QoS::AtLeastOnce)
@@ -177,8 +185,9 @@ struct Worker<C: MqttClient> {
     topics: Topics,
     /// Last known state of every entity.
     store: EntityStore,
-    /// Whether the broker connection is up; nothing is published while `false`.
-    connected: bool,
+    /// Whether the broker connection is up, written only by the driver.
+    /// Nothing is published while it is `false`.
+    connected: Arc<AtomicBool>,
     /// The worker's settings.
     settings: Settings,
 }
@@ -192,6 +201,7 @@ impl<C: MqttClient> Worker<C> {
     /// * `gateway` - The enumerated gateway.
     /// * `info` - The gateway's identity.
     /// * `topics` - The topic tree.
+    /// * `connected` - The connection flag the driver maintains.
     /// * `settings` - The worker's settings.
     /// * `failure_threshold` - Consecutive failed reads before an entity goes offline.
     ///
@@ -203,6 +213,7 @@ impl<C: MqttClient> Worker<C> {
         gateway: Gateway,
         info: GatewayInfo,
         topics: Topics,
+        connected: Arc<AtomicBool>,
         settings: Settings,
         failure_threshold: u32,
     ) -> Self {
@@ -221,15 +232,16 @@ impl<C: MqttClient> Worker<C> {
             serials,
             topics,
             store,
-            connected: false,
+            connected,
             settings,
         }
     }
 
     /// React to one message from the driver.
     ///
-    /// `Connected` opens the connection gate and publishes availability, info,
-    /// discovery (HA mode) and every entity's state; `Disconnected` closes it.
+    /// `Connected` publishes availability, info, discovery (HA mode) and every
+    /// entity's state. The driver has already flipped the connection flag for
+    /// both `Connected` and `Disconnected`.
     /// A publish is either Home Assistant's birth message or a command.
     ///
     /// # Arguments
@@ -238,7 +250,6 @@ impl<C: MqttClient> Worker<C> {
     async fn handle(&mut self, msg: WorkerMsg) {
         match msg {
             WorkerMsg::Connected => {
-                self.connected = true;
                 self.publish(vec![
                     retained(self.topics.availability(), "online".to_owned()),
                     retained(self.topics.info(), self.info_json()),
@@ -247,7 +258,7 @@ impl<C: MqttClient> Worker<C> {
                 self.publish_discovery().await;
                 self.publish_state().await;
             }
-            WorkerMsg::Disconnected => self.connected = false,
+            WorkerMsg::Disconnected => debug!("broker disconnected; publishing paused"),
             WorkerMsg::Publish {
                 topic,
                 payload,
@@ -379,30 +390,71 @@ impl<C: MqttClient> Worker<C> {
         self.publish(self.store.messages(&self.topics)).await;
     }
 
-    /// Publish the bridge's `offline` availability when connected.
+    /// Queue the bridge's `offline` availability once, when connected.
     async fn shutdown(&self) {
-        self.publish(vec![retained(
-            self.topics.availability(),
-            "offline".to_owned(),
-        )])
-        .await;
+        if !self.is_connected() {
+            return;
+        }
+        let offline = retained(self.topics.availability(), "offline".to_owned());
+        if let Err(error) = self.client.publish(offline).await {
+            debug!(%error, "could not queue the offline availability");
+        }
     }
 
-    /// Publish `messages` in order, or nothing while disconnected.
+    /// Whether the driver reports the broker connection up.
+    ///
+    /// # Returns
+    ///
+    /// The shared connection flag.
+    fn is_connected(&self) -> bool {
+        self.connected.load(Ordering::Acquire)
+    }
+
+    /// Publish `messages` in order, stopping as soon as the connection drops.
+    ///
+    /// Anything not published is resent by the full resync on the next
+    /// `Connected`, or by the next poll.
     ///
     /// # Arguments
     ///
     /// * `messages` - Messages to publish.
     async fn publish(&self, messages: Vec<PublishMessage>) {
-        if !self.connected {
-            return;
-        }
         for message in messages {
-            let topic = message.topic.clone();
-            if let Err(error) = self.client.publish(message).await {
-                warn!(%topic, %error, "publish failed");
+            if !self.is_connected() || !self.queue(message).await {
+                return;
             }
         }
+    }
+
+    /// Queue one message, retrying while the request queue is full.
+    ///
+    /// Each retry sleeps outside rumqttc, so it re-checks the connection flag
+    /// and gives up after [`PUBLISH_ATTEMPTS`].
+    ///
+    /// # Arguments
+    ///
+    /// * `message` - The message.
+    ///
+    /// # Returns
+    ///
+    /// `true` once queued; `false` when the connection dropped or the queue
+    /// stayed full, and the rest of the batch should be dropped.
+    async fn queue(&self, message: PublishMessage) -> bool {
+        for _ in 0..PUBLISH_ATTEMPTS {
+            match self.client.publish(message.clone()).await {
+                Ok(()) => return true,
+                Err(error) => debug!(topic = %message.topic, %error, "request queue full"),
+            }
+            tokio::time::sleep(PUBLISH_RETRY_DELAY).await;
+            if !self.is_connected() {
+                return false;
+            }
+        }
+        warn!(
+            topic = %message.topic,
+            "the MQTT request queue stayed full; dropping the rest of the batch"
+        );
+        false
     }
 }
 
@@ -472,43 +524,52 @@ where
 
 /// Poll the MQTT event loop forever, forwarding events to the worker.
 ///
-/// Subscribes on every `ConnAck`, forwards each incoming publish, sends one
-/// `Disconnected` per outage, and backs off 1 s doubling to 60 s on errors.
-/// Every send is on an unbounded channel, so nothing here waits on the worker.
-/// Returns when the worker has gone.
+/// On every `ConnAck` it subscribes to `filters`, sets `connected` and sends
+/// `Connected`. A subscription that cannot be queued stays pending and is
+/// retried after every later event until it succeeds. On the first error of
+/// an outage it clears `connected` before sending `Disconnected`, then backs
+/// off 1 s doubling to 60 s. Every send is on an unbounded channel, so nothing
+/// here waits on the worker. Returns when the worker has gone.
 ///
 /// # Arguments
 ///
 /// * `eventloop` - The rumqttc event loop.
 /// * `client` - The client, for subscribing.
 /// * `filters` - Topic filters to subscribe to on every connection.
+/// * `connected` - The connection flag shared with the worker.
 /// * `tx` - Channel to the worker.
 async fn drive(
     mut eventloop: EventLoop,
     client: AsyncClient,
     filters: Vec<String>,
+    connected: Arc<AtomicBool>,
     tx: mpsc::UnboundedSender<WorkerMsg>,
 ) {
     let mut backoff = MIN_BACKOFF;
-    let mut connected = false;
+    let mut pending: Vec<String> = Vec::new();
     loop {
         match eventloop.poll().await {
             Ok(event) => {
-                let Some(msg) = forwarded(event) else {
-                    continue;
-                };
-                if matches!(msg, WorkerMsg::Connected) {
-                    connected = true;
+                let forward = forwarded(event);
+                let connack = matches!(forward, Some(WorkerMsg::Connected));
+                if connack {
                     backoff = MIN_BACKOFF;
-                    subscribe_all(&client, &filters).await;
+                    pending.clone_from(&filters);
                 }
-                if tx.send(msg).is_err() {
+                subscribe_pending(&client, &mut pending).await;
+                if connack {
+                    // After the subscriptions, so they are queued first.
+                    connected.store(true, Ordering::Release);
+                }
+                if let Some(msg) = forward
+                    && tx.send(msg).is_err()
+                {
                     return;
                 }
             }
             Err(error) => {
                 warn!(%error, ?backoff, "MQTT connection error; reconnecting");
-                if core::mem::replace(&mut connected, false)
+                if connected.swap(false, Ordering::AcqRel)
                     && tx.send(WorkerMsg::Disconnected).is_err()
                 {
                     return;
@@ -545,18 +606,24 @@ fn forwarded(event: Event) -> Option<WorkerMsg> {
     }
 }
 
-/// Subscribe to every filter, logging failures.
+/// Queue every pending subscription, keeping those the queue refused.
 ///
 /// # Arguments
 ///
 /// * `client` - The client.
-/// * `filters` - Topic filters.
-async fn subscribe_all(client: &AsyncClient, filters: &[String]) {
-    for filter in filters {
-        if let Err(error) = MqttClient::subscribe(client, filter.clone()).await {
-            warn!(%filter, %error, "subscribe failed");
+/// * `pending` - Filters still to subscribe to; updated in place.
+async fn subscribe_pending<C>(client: &C, pending: &mut Vec<String>)
+where
+    C: MqttClient,
+{
+    let mut refused = Vec::new();
+    for filter in pending.drain(..) {
+        if let Err(error) = client.subscribe(filter.clone()).await {
+            debug!(%filter, %error, "subscribe not queued; retrying after the next event");
+            refused.push(filter);
         }
     }
+    *pending = refused;
 }
 
 /// Read a required argument, or name the missing one.
@@ -760,16 +827,18 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
     }
     let (client, eventloop) = AsyncClient::new(mqtt_options(&args, &topics), CLIENT_CAPACITY);
     let (tx, rx) = mpsc::unbounded_channel();
+    let connected = Arc::new(AtomicBool::new(false));
     let worker = Worker::new(
         client.clone(),
         gateway,
         info,
         topics,
+        Arc::clone(&connected),
         settings,
         args.poll_failure_threshold,
     );
 
-    let driver = tokio::spawn(drive(eventloop, client, filters, tx));
+    let driver = tokio::spawn(drive(eventloop, client, filters, connected, tx));
     let result = run_worker(worker, rx, Duration::from_secs(args.poll_interval)).await;
     driver.abort();
     // The JoinError is the abort itself, or a driver panic the worker already
@@ -780,6 +849,8 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use alloc::sync::Arc;
+    use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
     use std::sync::Mutex;
 
     use pretty_assertions::assert_eq;
@@ -787,17 +858,23 @@ mod tests {
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer};
 
-    use crate::bridge::{MqttClient, Settings, Worker, WorkerMsg};
+    use crate::bridge::{MqttClient, Settings, Worker, WorkerMsg, subscribe_pending};
     use crate::cli::Mode;
     use crate::read::{enumerate, gateway_info};
     use crate::store::PublishMessage;
     use crate::test_support::{envoy_for, fixture_response, mount_fixture_set};
     use crate::topics::Topics;
 
-    /// Records every publish.
+    /// Records every publish and subscription.
     #[derive(Default)]
     struct RecordingClient {
         published: Mutex<Vec<PublishMessage>>,
+        /// Cleared once this many messages have been published, like a
+        /// driver seeing the connection drop mid-batch.
+        drop_connection_after: Option<(usize, Arc<AtomicBool>)>,
+        /// Subscriptions to refuse before accepting any.
+        refused_subscriptions: AtomicU32,
+        subscribed: Mutex<Vec<String>>,
     }
 
     impl RecordingClient {
@@ -808,14 +885,28 @@ mod tests {
 
     impl MqttClient for RecordingClient {
         fn publish(&self, message: PublishMessage) -> impl Future<Output = anyhow::Result<()>> {
-            self.published
-                .lock()
-                .expect("lock is not poisoned")
-                .push(message);
+            let mut published = self.published.lock().expect("lock is not poisoned");
+            published.push(message);
+            if let Some((limit, ref connected)) = self.drop_connection_after
+                && published.len() >= limit
+            {
+                connected.store(false, Ordering::Release);
+            }
             core::future::ready(Ok(()))
         }
 
-        fn subscribe(&self, _filter: String) -> impl Future<Output = anyhow::Result<()>> {
+        fn subscribe(&self, filter: String) -> impl Future<Output = anyhow::Result<()>> {
+            let refuse = self
+                .refused_subscriptions
+                .try_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_sub(1))
+                .is_ok();
+            if refuse {
+                return core::future::ready(Err(anyhow::anyhow!("request queue full")));
+            }
+            self.subscribed
+                .lock()
+                .expect("lock is not poisoned")
+                .push(filter);
             core::future::ready(Ok(()))
         }
     }
@@ -839,9 +930,17 @@ mod tests {
             gateway,
             info,
             Topics::new("enphase"),
+            Arc::new(AtomicBool::new(false)),
             settings,
             3,
         )
+    }
+
+    /// Flip the connection flag as the driver would, then deliver `msg`.
+    async fn deliver(worker: &mut Worker<RecordingClient>, msg: WorkerMsg) {
+        let up = !matches!(msg, WorkerMsg::Disconnected);
+        worker.connected.store(up, Ordering::Release);
+        Box::pin(worker.handle(msg)).await;
     }
 
     fn publish(topic: &str, payload: &str, retain: bool) -> WorkerMsg {
@@ -861,10 +960,18 @@ mod tests {
             .await;
     }
 
+    #[rstest]
+    #[case::never_connected(false)]
+    #[case::after_an_outage(true)]
     #[tokio::test]
-    async fn stays_silent_while_disconnected() {
+    async fn stays_silent_while_disconnected(#[case] was_connected: bool) {
         let server = MockServer::start().await;
         let mut worker = worker(&server, Mode::Ha).await;
+        if was_connected {
+            deliver(&mut worker, WorkerMsg::Connected).await;
+            deliver(&mut worker, WorkerMsg::Disconnected).await;
+            worker.client.take();
+        }
 
         worker.poll().await;
 
@@ -883,7 +990,7 @@ mod tests {
         let mut worker = worker(&server, mode).await;
         worker.poll().await;
 
-        worker.handle(WorkerMsg::Connected).await;
+        deliver(&mut worker, WorkerMsg::Connected).await;
 
         let published = worker.client.take();
         assert_eq!(
@@ -914,7 +1021,7 @@ mod tests {
     async fn ha_birth_republishes_discovery() {
         let server = MockServer::start().await;
         let mut worker = worker(&server, Mode::Ha).await;
-        worker.handle(WorkerMsg::Connected).await;
+        deliver(&mut worker, WorkerMsg::Connected).await;
         worker.client.take();
 
         worker
@@ -935,7 +1042,7 @@ mod tests {
         let server = MockServer::start().await;
         mount_pv_limit_write(&server, 0).await;
         let mut worker = worker(&server, Mode::Ha).await;
-        worker.handle(WorkerMsg::Connected).await;
+        deliver(&mut worker, WorkerMsg::Connected).await;
 
         worker
             .handle(publish("enphase/pv_limit/set", "50", true))
@@ -947,7 +1054,7 @@ mod tests {
         let server = MockServer::start().await;
         mount_pv_limit_write(&server, 1).await;
         let mut worker = worker(&server, Mode::Ha).await;
-        worker.handle(WorkerMsg::Connected).await;
+        deliver(&mut worker, WorkerMsg::Connected).await;
         worker.client.take();
 
         worker
@@ -960,6 +1067,36 @@ mod tests {
                 .take()
                 .iter()
                 .any(|m| m.topic == "enphase/pv_limit")
+        );
+    }
+
+    #[tokio::test]
+    async fn disconnect_mid_batch_stops_publishing() {
+        let server = MockServer::start().await;
+        let mut worker = worker(&server, Mode::Ha).await;
+        worker.client.drop_connection_after = Some((3, Arc::clone(&worker.connected)));
+
+        deliver(&mut worker, WorkerMsg::Connected).await;
+
+        assert_eq!(worker.client.take().len(), 3);
+    }
+
+    #[tokio::test]
+    async fn refused_subscriptions_stay_pending_until_queued() {
+        let client = RecordingClient {
+            refused_subscriptions: AtomicU32::new(1),
+            ..RecordingClient::default()
+        };
+        let mut pending = vec!["a/#".to_owned(), "b/status".to_owned()];
+
+        subscribe_pending(&client, &mut pending).await;
+        assert_eq!(pending, vec!["a/#".to_owned()]);
+
+        subscribe_pending(&client, &mut pending).await;
+        assert_eq!(pending, Vec::<String>::new());
+        assert_eq!(
+            *client.subscribed.lock().expect("lock is not poisoned"),
+            vec!["b/status".to_owned(), "a/#".to_owned()]
         );
     }
 }
