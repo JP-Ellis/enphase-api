@@ -90,7 +90,12 @@ mod tests {
     }
 
     #[rstest]
+    #[case::system_info(parses_empty_object::<crate::system::Info>)]
     #[case::system_package(parses_empty_object::<crate::system::Package>)]
+    #[case::system_inventory_section(parses_empty_object::<crate::system::InventorySection>)]
+    #[case::system_inventory_device(parses_empty_object::<crate::system::InventoryDevice>)]
+    #[case::grid_profile_index(parses_empty_object::<crate::grid_profile::ProfileIndex>)]
+    #[case::grid_profile_profile(parses_empty_object::<crate::grid_profile::Profile>)]
     #[case::system_home(parses_empty_object::<crate::system::Home>)]
     #[case::system_network_summary(parses_empty_object::<crate::system::NetworkSummary>)]
     #[case::system_network_interface(parses_empty_object::<crate::system::NetworkInterface>)]

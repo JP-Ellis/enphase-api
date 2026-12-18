@@ -197,14 +197,14 @@ impl GridProfile {
 // MARK: Models
 
 /// The profiles on the gateway, from [`GridProfile::list`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct ProfileIndex {
     /// Name of the profile in use.
-    pub selected_profile: String,
+    pub selected_profile: Option<String>,
     /// Id of the profile in use: `name:version` on older firmware, a UUID
     /// on newer.
-    pub selected_profile_id: String,
+    pub selected_profile_id: Option<String>,
     /// Checksum of the last profile package.
     pub last_package_profile_md5sum: Option<String>,
     /// Whether the gateway chose the profile itself.
@@ -216,6 +216,7 @@ pub struct ProfileIndex {
     /// Whether a profile migration is running.
     pub migration_in_progress: Option<bool>,
     /// Profiles that can be selected.
+    #[serde(default)]
     pub profiles: Vec<Profile>,
     /// Profiles grouped by country code.
     #[serde(default)]
@@ -223,11 +224,11 @@ pub struct ProfileIndex {
 }
 
 /// One selectable profile.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Profile {
     /// Id in `name:version` form, such as `AUS_A:1.2`.
-    pub profile_id: String,
+    pub profile_id: Option<String>,
     /// Unique id.
     pub uuid: Option<String>,
     /// Name without the version.
@@ -514,11 +515,11 @@ mod tests {
         let ids: Vec<_> = index
             .profiles
             .iter()
-            .map(|p| p.profile_id.as_str())
+            .filter_map(|p| p.profile_id.as_deref())
             .collect();
         assert_eq!(
-            (index.selected_profile_id.as_str(), ids),
-            ("AUS_A:1.2", vec!["AUS_A:1.2", "AUS_B:1.2"])
+            (index.selected_profile_id.as_deref(), ids),
+            (Some("AUS_A:1.2"), vec!["AUS_A:1.2", "AUS_B:1.2"])
         );
     }
 

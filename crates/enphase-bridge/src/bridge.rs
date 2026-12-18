@@ -267,7 +267,12 @@ fn require<'arg>(value: Option<&'arg str>, flag: &str, env: &str) -> anyhow::Res
 async fn gateway_serial(given: Option<&str>, gateway: &Envoy) -> anyhow::Result<String> {
     match given {
         Some(serial) => Ok(serial.to_owned()),
-        None => Ok(gateway.system().info().await?.serial),
+        None => gateway
+            .system()
+            .info()
+            .await?
+            .serial
+            .ok_or_else(|| anyhow::anyhow!("the gateway's /info reports no serial")),
     }
 }
 

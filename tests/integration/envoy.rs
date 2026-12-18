@@ -69,7 +69,7 @@ async fn set_zero_export_and_read_back() -> Result<(), Box<dyn core::error::Erro
 async fn list_grid_profiles() -> Result<(), Box<dyn core::error::Error>> {
     let index = envoy().await?.grid_profile().list().await?;
 
-    println!("Active profile: {}", index.selected_profile_id);
+    println!("Active profile: {:?}", index.selected_profile_id);
     println!("Available profiles: {}", index.profiles.len());
     Ok(())
 }
@@ -80,7 +80,7 @@ async fn read_inventory() -> Result<(), Box<dyn core::error::Error>> {
     let sections = envoy().await?.system().inventory().await?;
 
     for section in &sections {
-        println!("{}: {} devices", section.kind, section.devices.len());
+        println!("{:?}: {} devices", section.kind, section.devices.len());
     }
     Ok(())
 }

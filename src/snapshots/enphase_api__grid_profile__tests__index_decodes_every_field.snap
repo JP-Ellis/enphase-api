@@ -3,8 +3,12 @@ source: src/grid_profile.rs
 expression: decoded
 ---
 ProfileIndex {
-    selected_profile: "G99-1-6:2020 UK:1.2.10",
-    selected_profile_id: "5f1502420508ca60028f5b74",
+    selected_profile: Some(
+        "G99-1-6:2020 UK:1.2.10",
+    ),
+    selected_profile_id: Some(
+        "5f1502420508ca60028f5b74",
+    ),
     last_package_profile_md5sum: Some(
         "ec5333f6de4878c4beadcce9de44f6b7",
     ),
@@ -22,7 +26,9 @@ ProfileIndex {
     ),
     profiles: [
         Profile {
-            profile_id: "G99-1-6:2020 UK:1.2.10",
+            profile_id: Some(
+                "G99-1-6:2020 UK:1.2.10",
+            ),
             uuid: Some(
                 "5f1502420508ca60028f5b74",
             ),
@@ -88,7 +94,9 @@ ProfileIndex {
             ),
         },
         Profile {
-            profile_id: "G59-3-4:2018, G100-1-1:2017 PEL 3.68 kW:1.0.4",
+            profile_id: Some(
+                "G59-3-4:2018, G100-1-1:2017 PEL 3.68 kW:1.0.4",
+            ),
             uuid: Some(
                 "5f4e6b9d1b256058d86cab16",
             ),
@@ -156,7 +164,9 @@ ProfileIndex {
     profile_groups: {
         "GB": [
             Profile {
-                profile_id: "G99-1-6:2020 UK:1.2.10",
+                profile_id: Some(
+                    "G99-1-6:2020 UK:1.2.10",
+                ),
                 uuid: Some(
                     "5f1502420508ca60028f5b74",
                 ),
@@ -222,7 +232,9 @@ ProfileIndex {
                 ),
             },
             Profile {
-                profile_id: "G59-3-4:2018, G100-1-1:2017 PEL 3.68 kW:1.0.4",
+                profile_id: Some(
+                    "G59-3-4:2018, G100-1-1:2017 PEL 3.68 kW:1.0.4",
+                ),
                 uuid: Some(
                     "5f4e6b9d1b256058d86cab16",
                 ),
@@ -289,7 +301,9 @@ ProfileIndex {
         ],
         "MT": [
             Profile {
-                profile_id: "G99-1-6:2020 UK:1.2.10",
+                profile_id: Some(
+                    "G99-1-6:2020 UK:1.2.10",
+                ),
                 uuid: Some(
                     "5f1502420508ca60028f5b74",
                 ),

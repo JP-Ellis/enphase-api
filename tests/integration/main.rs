@@ -19,5 +19,10 @@ async fn gateway_serial() -> Result<String, Box<dyn core::error::Error>> {
     let gateway = enphase_api::Envoy::builder()
         .host(&var("ENPHASE_GATEWAY_HOST")?)
         .build()?;
-    Ok(gateway.system().info().await?.serial)
+    Ok(gateway
+        .system()
+        .info()
+        .await?
+        .serial
+        .ok_or("the gateway's /info reports no serial")?)
 }

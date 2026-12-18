@@ -266,11 +266,11 @@ impl EnphaseControls for EnvoyControls {
     async fn grid_profiles(&self) -> anyhow::Result<GridProfiles> {
         let index = self.envoy.grid_profile().list().await?;
         Ok(GridProfiles {
-            selected_id: index.selected_profile_id,
+            selected_id: index.selected_profile_id.unwrap_or_default(),
             available: index
                 .profiles
                 .iter()
-                .map(|profile| profile.profile_id.clone())
+                .filter_map(|profile| profile.profile_id.clone())
                 .collect(),
         })
     }

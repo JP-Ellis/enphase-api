@@ -3,9 +3,15 @@ source: src/system.rs
 expression: decoded
 ---
 Info {
-    serial: "121212121212",
-    part_number: "800-00654-r08",
-    software_version: "D8.3.5528",
+    serial: Some(
+        "121212121212",
+    ),
+    part_number: Some(
+        "800-00654-r08",
+    ),
+    software_version: Some(
+        "D8.3.5528",
+    ),
     api_version: Some(
         1,
     ),
