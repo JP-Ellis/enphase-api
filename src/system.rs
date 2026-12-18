@@ -962,20 +962,36 @@ mod tests {
     snapshot_test!(tariff_decodes, "/admin/lib/tariff.json", "tariff", tariff);
 
     #[tokio::test]
-    async fn set_tariff_round_trips() {
+    async fn set_tariff_keeps_unknown_fields() {
         let server = MockServer::start().await;
-        let system = serve(&server, "/admin/lib/tariff.json", "tariff").await;
         let (_status, body) = fixture("envoy", "tariff");
-        let fixture_json: Value = serde_json::from_str(&body).expect("fixture is JSON");
-        let expected =
-            json!({ "tariff": fixture_json.get("tariff").expect("fixture has a tariff") });
+        let mut tariff = serde_json::from_str::<Value>(&body)
+            .expect("fixture is JSON")
+            .get("tariff")
+            .cloned()
+            .expect("fixture has a tariff");
+        for pointer in ["", "/currency", "/storage_settings", "/single_rate"] {
+            tariff
+                .pointer_mut(pointer)
+                .and_then(Value::as_object_mut)
+                .expect("fixture has the object")
+                .insert("future_setting".to_owned(), json!(7_u8));
+        }
+        let envelope = json!({ "tariff": tariff });
+        mount_get(
+            &server,
+            "/admin/lib/tariff.json",
+            ResponseTemplate::new(200).set_body_json(&envelope),
+        )
+        .await;
         Mock::given(method("PUT"))
             .and(path("/admin/lib/tariff.json"))
-            .and(body_json(expected))
+            .and(body_json(envelope))
             .respond_with(ResponseTemplate::new(200))
             .expect(1)
             .mount(&server)
             .await;
+        let system = test_envoy(&server).system();
 
         let current = system.tariff().await.expect("tariff decodes");
         system
