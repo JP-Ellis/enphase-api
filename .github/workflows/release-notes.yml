@@ -1,0 +1,36 @@
+---
+name: Release notes
+
+# Runs after dist announces a bridge release. It swaps dist's notes for the
+# bridge changelog section and titles the release like library releases.
+# Only library releases are the repository's Latest release.
+on:
+  workflow_call:
+    inputs:
+      plan:
+        description: dist plan JSON
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release-notes:
+    name: Release notes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Edit release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PLAN: ${{ inputs.plan }}
+        run: |-
+          tag=$(jq -r '.announcement_tag' <<<"$PLAN")
+          version=${tag##*/v}
+          .github/scripts/changelog-section.sh crates/enphase-bridge/CHANGELOG.md "$version" > "$RUNNER_TEMP/notes.md"
+          gh release edit "$tag" --title "enphase-bridge $version" --notes-file "$RUNNER_TEMP/notes.md" --latest=false

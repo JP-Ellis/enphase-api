@@ -12,6 +12,9 @@ license     = "MIT"
 repository  = "https://github.com/JP-Ellis/enphase-api"
 publish     = false
 
+  [package.metadata.dist]
+  dist = true
+
 [dependencies]
 enphase-api = { path = "../.." }
 
