@@ -1,0 +1,59 @@
+---
+source: src/system.rs
+expression: decoded
+---
+FirmwareState {
+    site_sync: Some(
+        SiteSync {
+            current_status: Some(
+                10,
+            ),
+            current_status_str: Some(
+                "No Update Running",
+            ),
+            last_status: Some(
+                10,
+            ),
+            last_status_str: Some(
+                "No Update Running",
+            ),
+            kind: Some(
+                0,
+            ),
+            kind_str: Some(
+                "None",
+            ),
+            estimated_time_left: Some(
+                "00::00::00",
+            ),
+            total_duration: Some(
+                "00::00::00",
+            ),
+            current_essimg_version: Some(
+                "500-00020-r01-v21.19.82",
+            ),
+            failure_reason: Some(
+                "None",
+            ),
+            zigbee_dongle: Some(
+                5,
+            ),
+            zigbee_status_str: Some(
+                "No update",
+            ),
+            zigbee_firmware: Some(
+                "NOT PROVIDED",
+            ),
+            auto_update_enable: Some(
+                true,
+            ),
+            auto_update_8_hrs_disable: Some(
+                true,
+            ),
+            progress: Some(
+                "0.00",
+            ),
+        },
+    ),
+    updates: [],
+}

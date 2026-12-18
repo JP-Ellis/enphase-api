@@ -203,6 +203,48 @@ impl System {
             .map(|envelope| envelope.tariff)
     }
 
+    /// Read the automatic firmware update settings
+    /// (`GET /ivp/firmware_manager/config`).
+    ///
+    /// # Returns
+    ///
+    /// Whether automatic updates are enabled and whether they are paused for
+    /// the next 8 hours.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Status`] for a non-success status,
+    /// [`Error::Decode`] if the body is not firmware settings (including an
+    /// empty list), and a transport or authentication error if the request
+    /// cannot be made.
+    #[inline]
+    pub async fn firmware_config(&self) -> Result<FirmwareConfig> {
+        const PATH: &str = "/ivp/firmware_manager/config";
+        match self.get::<WireFirmwareConfig>(PATH).await? {
+            WireFirmwareConfig::One(config) => Ok(config),
+            WireFirmwareConfig::Many(configs) => {
+                configs.into_iter().next().ok_or_else(|| Error::Decode {
+                    path: PATH.to_owned(),
+                    source: "the gateway sent no firmware settings".into(),
+                })
+            }
+        }
+    }
+
+    /// Read the firmware update state (`GET /ivp/firmware_manager/state`).
+    ///
+    /// # Returns
+    ///
+    /// The site synchronisation status and any pending updates.
+    ///
+    /// # Errors
+    ///
+    /// As [`System::home`].
+    #[inline]
+    pub async fn firmware_state(&self) -> Result<FirmwareState> {
+        self.get("/ivp/firmware_manager/state").await
+    }
+
     /// Replace the tariff and storage settings (`PUT /admin/lib/tariff.json`).
     ///
     /// # Arguments
@@ -548,6 +590,124 @@ impl InventoryDevice {
 pub struct DeviceControl {
     /// Whether a ground-fault (GFI) error is set.
     pub gficlearset: Option<bool>,
+}
+
+// MARK: Firmware
+
+/// Automatic firmware update settings, from [`System::firmware_config`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct FirmwareConfig {
+    /// Whether automatic updates are enabled.
+    #[serde(default, deserialize_with = "flag")]
+    pub auto_update_enable: Option<bool>,
+    /// Whether automatic updates are paused for the next 8 hours.
+    #[serde(default, deserialize_with = "flag")]
+    pub auto_update_8_hrs_disable: Option<bool>,
+}
+
+/// [`FirmwareConfig`] as sent: a list of one, or bare.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum WireFirmwareConfig {
+    /// A list of one, as the gateway sends.
+    Many(Vec<FirmwareConfig>),
+    /// A bare object.
+    One(FirmwareConfig),
+}
+
+/// A boolean sent as a JSON boolean or as the text `"true"` or `"false"`.
+fn flag<'de, D>(deserializer: D) -> core::result::Result<Option<bool>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Flag {
+        /// A JSON boolean.
+        Bool(bool),
+        /// Text, which must be `"true"` or `"false"`.
+        Text(String),
+    }
+
+    match Option::<Flag>::deserialize(deserializer)? {
+        None => Ok(None),
+        Some(Flag::Bool(value)) => Ok(Some(value)),
+        Some(Flag::Text(text)) => match text.as_str() {
+            "true" => Ok(Some(true)),
+            "false" => Ok(Some(false)),
+            other => Err(serde::de::Error::invalid_value(
+                serde::de::Unexpected::Str(other),
+                &"\"true\" or \"false\"",
+            )),
+        },
+    }
+}
+
+/// Firmware update state, from [`System::firmware_state`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct FirmwareState {
+    /// Site update synchronisation details.
+    #[serde(rename = "SiteSync")]
+    pub site_sync: Option<SiteSync>,
+    /// Pending updates; the gateway's shape for these is undocumented.
+    #[serde(default)]
+    pub updates: Vec<Value>,
+}
+
+/// Site update synchronisation details in a [`FirmwareState`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SiteSync {
+    /// Current upgrade status code.
+    #[serde(rename = "Current_Status")]
+    pub current_status: Option<i64>,
+    /// Current upgrade status as text.
+    #[serde(rename = "Current_Status_str")]
+    pub current_status_str: Option<String>,
+    /// Previous upgrade status code.
+    #[serde(rename = "Last_Status")]
+    pub last_status: Option<i64>,
+    /// Previous upgrade status as text.
+    #[serde(rename = "Last_Status_str")]
+    pub last_status_str: Option<String>,
+    /// Update type code.
+    #[serde(rename = "Type")]
+    pub kind: Option<i64>,
+    /// Update type as text.
+    #[serde(rename = "Type_str")]
+    pub kind_str: Option<String>,
+    /// Estimated time left in the upgrade, such as `00::00::00`.
+    #[serde(rename = "Estimated Time Left")]
+    pub estimated_time_left: Option<String>,
+    /// How long the upgrades have been running, such as `00::00::00`.
+    #[serde(rename = "Total Duration")]
+    pub total_duration: Option<String>,
+    /// Version of the running energy system software image.
+    #[serde(rename = "Current essimg version")]
+    pub current_essimg_version: Option<String>,
+    /// Why an upgrade failed, if it did.
+    #[serde(rename = "Failure Reason")]
+    pub failure_reason: Option<String>,
+    /// Zigbee dongle update status code.
+    #[serde(rename = "Zigbee Dongle")]
+    pub zigbee_dongle: Option<i64>,
+    /// Zigbee dongle update status as text.
+    #[serde(rename = "Zigbee Status_str")]
+    pub zigbee_status_str: Option<String>,
+    /// Firmware version of the Zigbee dongle.
+    #[serde(rename = "Zigbee Firmware")]
+    pub zigbee_firmware: Option<String>,
+    /// Whether automatic updates are enabled.
+    #[serde(default, deserialize_with = "flag")]
+    pub auto_update_enable: Option<bool>,
+    /// Whether automatic updates are paused for the next 8 hours.
+    #[serde(default, deserialize_with = "flag")]
+    pub auto_update_8_hrs_disable: Option<bool>,
+    /// Progress of the update, such as `0.00`.
+    #[serde(rename = "Progress")]
+    pub progress: Option<String>,
 }
 
 // MARK: Tables
@@ -1019,6 +1179,46 @@ mod tests {
             .await
             .expect("fixture decodes");
         insta::assert_debug_snapshot!(decoded);
+    }
+
+    snapshot_test!(
+        firmware_config_decodes,
+        "/ivp/firmware_manager/config",
+        "firmware-config",
+        firmware_config
+    );
+    snapshot_test!(
+        firmware_state_decodes,
+        "/ivp/firmware_manager/state",
+        "firmware-state",
+        firmware_state
+    );
+
+    #[rstest]
+    #[case::list(json!([{"auto_update_enable": "true", "auto_update_8_hrs_disable": "false"}]), Some((Some(true), Some(false))))]
+    #[case::bare(json!({"auto_update_enable": "false"}), Some((Some(false), None)))]
+    #[case::json_bools(json!({"auto_update_enable": true, "auto_update_8_hrs_disable": false}), Some((Some(true), Some(false))))]
+    #[case::empty_list(json!([]), None)]
+    #[case::bad_text(json!([{"auto_update_enable": "yes"}]), None)]
+    #[tokio::test]
+    async fn firmware_config_shapes(
+        #[case] body: Value,
+        #[case] expected: Option<(Option<bool>, Option<bool>)>,
+    ) {
+        let server = MockServer::start().await;
+        mount_get(
+            &server,
+            "/ivp/firmware_manager/config",
+            ResponseTemplate::new(200).set_body_json(body),
+        )
+        .await;
+
+        let decoded = test_envoy(&server).system().firmware_config().await;
+
+        let flags = decoded
+            .ok()
+            .map(|config| (config.auto_update_enable, config.auto_update_8_hrs_disable));
+        assert_eq!(flags, expected);
     }
 
     #[rstest]

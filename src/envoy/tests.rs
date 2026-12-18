@@ -207,6 +207,8 @@ fn futures_are_send() {
     assert_send(envoy.system().dcc_table());
     assert_send(envoy.system().cloud_reporting());
     assert_send(envoy.system().tariff());
+    assert_send(envoy.system().firmware_config());
+    assert_send(envoy.system().firmware_state());
     assert_send(envoy.system().set_tariff(&crate::system::Tariff::default()));
     assert_send(envoy.telemetry().production());
     assert_send(envoy.telemetry().production_v1());

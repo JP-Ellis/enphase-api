@@ -654,6 +654,8 @@ ENVOY_GET_ENDPOINTS=(
   "pcu-comm-check|/installer/pcu_comm_check"
   "dpel-get|/ivp/ss/dpel"
   "pvlimit|/ivp/sc/pvlimit"
+  "firmware-config|/ivp/firmware_manager/config"
+  "firmware-state|/ivp/firmware_manager/state"
   "sc-status|/ivp/sc/status"
   "pel-settings|/ivp/ss/pel_settings"
   "pcs-settings|/ivp/ss/pcs_settings"

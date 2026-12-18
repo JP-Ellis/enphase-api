@@ -1,0 +1,12 @@
+---
+source: src/system.rs
+expression: decoded
+---
+FirmwareConfig {
+    auto_update_enable: Some(
+        true,
+    ),
+    auto_update_8_hrs_disable: Some(
+        false,
+    ),
+}
