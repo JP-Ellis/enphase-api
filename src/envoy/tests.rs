@@ -973,3 +973,48 @@ async fn default_client_keeps_a_slow_stream_open() {
     assert_eq!(items.len(), 5);
     assert!(items.iter().all(Result::is_ok), "{items:?}");
 }
+
+#[tokio::test]
+async fn open_stream_leaves_room_for_requests() {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("listener binds");
+    let addr = listener.local_addr().expect("listener has an address");
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut socket, _peer)) = listener.accept().await else {
+                return;
+            };
+            tokio::spawn(async move {
+                let mut request = [0_u8; 1024];
+                let Ok(read) = socket.read(&mut request).await else {
+                    return;
+                };
+                let head = String::from_utf8_lossy(request.get(..read).unwrap_or_default());
+                if head.starts_with("GET /stream/meter") {
+                    let reply = "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\n\r\n";
+                    if socket.write_all(reply.as_bytes()).await.is_ok() {
+                        tokio::time::sleep(Duration::from_secs(60)).await;
+                    }
+                } else {
+                    let reply = "HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok";
+                    let _written = socket.write_all(reply.as_bytes()).await;
+                }
+            });
+        }
+    });
+    let envoy = Envoy::builder()
+        .base_url(Url::parse(&format!("http://{addr}")).expect("valid url"))
+        .build()
+        .expect("envoy builds");
+
+    let _stream = envoy.meters().stream().await.expect("stream opens");
+    let body = tokio::time::timeout(Duration::from_secs(5), envoy.get_text("/x"))
+        .await
+        .expect("request is not blocked by the open stream")
+        .expect("request succeeds");
+
+    assert_eq!(body, "ok");
+}
