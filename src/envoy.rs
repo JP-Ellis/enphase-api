@@ -463,8 +463,9 @@ impl Inner {
     /// other request has renewed them since, the held token opens a new
     /// session, and only a token the gateway refuses is replaced. A token
     /// that expires within the margin is replaced, but kept while unexpired
-    /// if no replacement can be had; the provider is then not asked again
-    /// for [`REFRESH_BACKOFF`].
+    /// if no replacement can be had. After a failed replacement, or one that
+    /// is itself within the margin, the provider is not asked again for
+    /// [`REFRESH_BACKOFF`].
     async fn credentials(&self, stale: Option<u64>) -> Result<Option<Credentials>> {
         let Some(auth) = &self.auth else {
             return Ok(None);
@@ -486,10 +487,16 @@ impl Inner {
         {
             match self.new_session(auth, false).await {
                 Ok((token, session)) => {
+                    // A replacement that is itself near expiry would be
+                    // replaced again on every request.
+                    slot.retry_after = if held_valid && token.expires_within(auth.margin) {
+                        Instant::now().checked_add(REFRESH_BACKOFF)
+                    } else {
+                        None
+                    };
                     slot.token = Some(token);
                     slot.session = session;
                     slot.generation = slot.generation.wrapping_add(1);
-                    slot.retry_after = None;
                 }
                 Err(err) if held_valid => {
                     warn!(error = %err, "could not replace expiring token, keeping the current one");
