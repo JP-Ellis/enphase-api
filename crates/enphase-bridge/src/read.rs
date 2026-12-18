@@ -9,8 +9,11 @@ use alloc::collections::BTreeMap;
 use enphase_api::Envoy;
 use enphase_api::inverters::Inverter;
 use enphase_api::limits::LimitMode;
+use enphase_api::reqwest::StatusCode;
 use enphase_api::telemetry::{Measurements, Source as TelemetrySource, SourceType};
 use enphase_api::types::{MeasurementType, MeterEid, PowerState};
+
+use tracing::warn;
 
 use crate::entity::{EntityKey, InverterKey, SiteKey};
 
@@ -20,7 +23,13 @@ pub struct Gateway {
     /// Client for the gateway.
     pub envoy: Envoy,
     /// Microinverters, fixed for the life of the process.
+    ///
+    /// Empty when the gateway refused the inverter list; see
+    /// [`Gateway::inverter_list_denied`].
     pub inverters: Vec<Inverter>,
+    /// Set when the gateway answered 401 or 403 to the inverter list (an owner
+    /// token on an installer-only endpoint), which leaves `panels` unreadable.
+    pub inverter_list_denied: Option<ReadError>,
     /// The net-consumption meter, if the gateway has one.
     pub net_meter: Option<MeterEid>,
 }
@@ -120,6 +129,11 @@ pub async fn gateway_info(envoy: &Envoy) -> anyhow::Result<GatewayInfo> {
 
 /// List the microinverters and find the net-consumption meter.
 ///
+/// A 401 or 403 on the inverter list is logged and recorded in
+/// [`Gateway::inverter_list_denied`] with no inverters; a 401 or 403 on the
+/// meter list is logged and leaves `net_meter` unset. Every other error
+/// propagates.
+///
 /// # Arguments
 ///
 /// * `envoy` - Client for the gateway.
@@ -130,10 +144,25 @@ pub async fn gateway_info(envoy: &Envoy) -> anyhow::Result<GatewayInfo> {
 ///
 /// # Errors
 ///
-/// Returns an error when the inverter or meter list cannot be read.
+/// Returns an error when either list fails for any reason other than a 401 or
+/// 403 status, including token-provider failures.
 pub async fn enumerate(envoy: Envoy) -> anyhow::Result<Gateway> {
-    let inverters = envoy.inverters().list().await?;
-    let meters = envoy.meters().list().await?;
+    let (inverters, inverter_list_denied) = match envoy.inverters().list().await {
+        Ok(inverters) => (inverters, None),
+        Err(error) if is_denied_status(&error) => {
+            warn!(%error, "the gateway refused the inverter list; panels will be unavailable");
+            (Vec::new(), Some(classify(&error)))
+        }
+        Err(error) => return Err(error.into()),
+    };
+    let meters = match envoy.meters().list().await {
+        Ok(meters) => meters,
+        Err(error) if is_denied_status(&error) => {
+            warn!(%error, "the gateway refused the meter list; grid energy will be unavailable");
+            Vec::new()
+        }
+        Err(error) => return Err(error.into()),
+    };
     let net_meter = meters
         .iter()
         .find(|meter| meter.measurement_type == Some(MeasurementType::NetConsumption))
@@ -141,8 +170,26 @@ pub async fn enumerate(envoy: Envoy) -> anyhow::Result<Gateway> {
     Ok(Gateway {
         envoy,
         inverters,
+        inverter_list_denied,
         net_meter,
     })
+}
+
+/// Whether `error` is an HTTP 401 or 403 from the gateway.
+///
+/// # Arguments
+///
+/// * `error` - Error from a gateway call.
+///
+/// # Returns
+///
+/// `true` for a refused request, `false` for token-provider and other errors.
+fn is_denied_status(error: &enphase_api::Error) -> bool {
+    matches!(
+        *error,
+        enphase_api::Error::Status { status, method: _, path: _ }
+            if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN
+    )
 }
 
 /// Read `sources` and map each to its entities' readings.
@@ -386,7 +433,7 @@ async fn read_grid_profile(envoy: &Envoy) -> Readings {
 async fn read_inverter_power(gateway: &Gateway) -> Readings {
     let mut out = Readings::default();
     let mut all_on = true;
-    let mut first_error = None;
+    let mut first_error = gateway.inverter_list_denied.clone();
     for inverter in &gateway.inverters {
         match gateway.envoy.inverters().power(inverter.eid()).await {
             Ok(state) => {
@@ -570,7 +617,11 @@ async fn read_grid_meter(gateway: &Gateway) -> Readings {
 
 #[cfg(test)]
 mod tests {
-    use enphase_api::Envoy;
+    use core::pin::Pin;
+    use std::time::UNIX_EPOCH;
+
+    use enphase_api::auth::TokenProvider;
+    use enphase_api::{Envoy, Token};
     use pretty_assertions::assert_eq;
     use rstest::rstest;
     use wiremock::MockServer;
@@ -598,6 +649,7 @@ mod tests {
         Gateway {
             envoy,
             inverters: Vec::new(),
+            inverter_list_denied: None,
             net_meter: None,
         }
     }
@@ -693,22 +745,39 @@ mod tests {
         );
     }
 
-    /// How the gateway answers `/ivp/ss/dpel` in [`classifies_errors`].
+    /// A token provider whose token has expired.
+    #[derive(Debug)]
+    struct ExpiredToken;
+
+    impl TokenProvider for ExpiredToken {
+        fn fetch(&self) -> Pin<Box<dyn Future<Output = enphase_api::Result<Token>> + Send + '_>> {
+            Box::pin(async {
+                Err(enphase_api::Error::TokenExpired {
+                    expired_at: UNIX_EPOCH,
+                })
+            })
+        }
+    }
+
+    /// How the gateway answers in [`classifies_errors`].
     #[derive(Debug)]
     enum Dpel {
-        /// Answers with this status.
+        /// Answers `/ivp/ss/dpel` with this status.
         Status(u16),
         /// Nothing listens on the base URL.
         Down,
+        /// The token provider fails before any request.
+        ExpiredToken,
     }
 
     #[rstest]
-    #[case::forbidden(Dpel::Status(403), "denied")]
-    #[case::unauthorized(Dpel::Status(401), "denied")]
-    #[case::server_error(Dpel::Status(500), "failed")]
-    #[case::down(Dpel::Down, "unreachable")]
+    #[case::forbidden(Dpel::Status(403), |e: &ReadError| matches!(e, ReadError::Denied(_)))]
+    #[case::unauthorized(Dpel::Status(401), |e: &ReadError| matches!(e, ReadError::Denied(_)))]
+    #[case::server_error(Dpel::Status(500), |e: &ReadError| matches!(e, ReadError::Failed(_)))]
+    #[case::down(Dpel::Down, |e: &ReadError| matches!(e, ReadError::Unreachable(_)))]
+    #[case::expired_token(Dpel::ExpiredToken, |e: &ReadError| matches!(e, ReadError::Denied(_)))]
     #[tokio::test]
-    async fn classifies_errors(#[case] dpel: Dpel, #[case] expected: &str) {
+    async fn classifies_errors(#[case] dpel: Dpel, #[case] expected: fn(&ReadError) -> bool) {
         let server = MockServer::start().await;
         let envoy = match dpel {
             Dpel::Status(status) => {
@@ -728,25 +797,69 @@ mod tests {
                     .build()
                     .expect("test Envoy builds")
             }
+            Dpel::ExpiredToken => Envoy::builder()
+                .base_url(server.uri().parse().expect("mock server URI is a URL"))
+                .token_provider(ExpiredToken)
+                .build()
+                .expect("test Envoy builds"),
         };
         let gateway = bare_gateway(envoy);
 
         let readings = Box::pin(read(&gateway, &[Source::ExportLimit, Source::Production])).await;
 
         for key in [SiteKey::ExportLimitEnabled, SiteKey::ExportLimit] {
-            let kind = match readings.values.get(&site(key)) {
-                Some(Err(ReadError::Denied(_))) => "denied",
-                Some(Err(ReadError::Failed(_))) => "failed",
-                Some(Err(ReadError::Unreachable(_))) => "unreachable",
-                other => panic!("{key:?} was {other:?}"),
-            };
-            assert_eq!(kind, expected, "{key:?}");
+            let reading = readings.values.get(&site(key));
+            assert!(
+                matches!(reading, Some(Err(error)) if expected(error)),
+                "{key:?} was {reading:?}"
+            );
         }
-        if matches!(dpel, Dpel::Status(_)) {
-            assert_eq!(
+        match dpel {
+            Dpel::Status(_) => assert_eq!(
                 readings.values.get(&site(SiteKey::ProductionPower)),
                 Some(&value("2297.147"))
-            );
+            ),
+            Dpel::ExpiredToken => assert!(matches!(
+                readings.values.get(&site(SiteKey::ProductionPower)),
+                Some(Err(ReadError::Denied(_)))
+            )),
+            Dpel::Down => {}
+        }
+    }
+
+    /// Which endpoint answers with `status` in [`enumerate_tolerates_denial`].
+    #[rstest]
+    #[case::inverters_forbidden("/ivp/mod", 403, true)]
+    #[case::inverters_unauthorized("/ivp/mod", 401, true)]
+    #[case::meters_forbidden("/ivp/meters", 403, true)]
+    #[case::inverters_server_error("/ivp/mod", 500, false)]
+    #[case::meters_server_error("/ivp/meters", 500, false)]
+    #[tokio::test]
+    async fn enumerate_tolerates_denial(
+        #[case] endpoint: &str,
+        #[case] status: u16,
+        #[case] starts: bool,
+    ) {
+        let server = MockServer::start().await;
+        // The first matching mock wins, so the override goes in before the set.
+        mount_get(&server, endpoint, ResponseTemplate::new(status)).await;
+        mount_fixture_set(&server).await;
+        let envoy = envoy_for(&server);
+
+        let gateway = enumerate(envoy).await;
+
+        assert_eq!(gateway.is_ok(), starts, "{:?}", gateway.as_ref().err());
+        let Ok(gateway) = gateway else { return };
+        if endpoint == "/ivp/mod" {
+            assert_eq!(gateway.inverters.len(), 0);
+            let readings = Box::pin(read(&gateway, &[Source::InverterPower])).await;
+            assert!(matches!(
+                readings.values.get(&site(SiteKey::Panels)),
+                Some(Err(ReadError::Denied(_)))
+            ));
+        } else {
+            assert_eq!(gateway.net_meter, None);
+            assert_eq!(gateway.inverters.len(), 1);
         }
     }
 }
