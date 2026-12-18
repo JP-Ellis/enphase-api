@@ -408,6 +408,7 @@ dependencies = [
  "async-trait",
  "clap",
  "enphase-api",
+ "insta",
  "mockall",
  "pretty_assertions",
  "reqwest",
@@ -883,6 +884,7 @@ checksum = "b67d3d2e287e4b86c10b3f3b641033d1f89b74bdb39d05f34952e2b9a6fe21cd"
 dependencies = [
  "console",
  "once_cell",
+ "serde",
  "similar",
  "tempfile",
 ]

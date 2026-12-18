@@ -33,6 +33,7 @@ tracing            = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 
 [dev-dependencies]
+insta             = { version = "=1.49.0", features = ["json"] }
 mockall           = "=0.15.0"
 pretty_assertions = "=1.4.1"
 rstest            = "=0.29.1"
