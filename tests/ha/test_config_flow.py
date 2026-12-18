@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest.mock import patch
@@ -12,7 +13,7 @@ from homeassistant.const import CONF_HOST, CONF_TOKEN
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from conftest import load_fixture, make_jwt
+from conftest import INVERTER_EID, load_fixture, make_jwt
 from custom_components.enphase_control.const import (
     CONF_AUTH_METHOD,
     CONF_EXPORT_LIMIT_MAX,
@@ -156,15 +157,34 @@ async def test_duplicate_serial_aborts(
     assert result["reason"] == "already_configured"
 
 
-async def test_owner_token_requires_confirmation(
-    hass: HomeAssistant, envoy_server: HTTPServer
+@pytest.mark.parametrize(
+    ("role", "status"),
+    [
+        pytest.param("owner", None, id="owner-role"),
+        pytest.param(
+            "installer",
+            {
+                f"/ivp/mod/{INVERTER_EID}/mode/power": 401,
+                "/ivp/ss/dpel": 401,
+                "/installer/agf/index.json": 403,
+            },
+            id="installer-role-refused",
+        ),
+    ],
+)
+async def test_limited_token_requires_confirmation(
+    hass: HomeAssistant,
+    mount_envoy: MountEnvoy,
+    role: str,
+    status: Mapping[str, int] | None,
 ) -> None:
-    owner_jwt = make_jwt(role="owner")
+    jwt = make_jwt(role=role)
+    server = mount_envoy(status=status)
 
-    result = await _start(hass, envoy_server.url_for(""))
+    result = await _start(hass, server.url_for(""))
     result = await _choose(hass, result["flow_id"], "token")
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_TOKEN: owner_jwt}
+        result["flow_id"], {CONF_TOKEN: jwt}
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "owner_token"
@@ -172,7 +192,7 @@ async def test_owner_token_requires_confirmation(
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"][CONF_TOKEN] == owner_jwt
+    assert result["data"][CONF_TOKEN] == jwt
 
 
 async def test_remove_entry_deletes_token_file(
