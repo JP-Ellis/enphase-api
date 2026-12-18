@@ -13,7 +13,7 @@ use reqwest::multipart::{Form, Part};
 use reqwest::{Client, Method, Response, StatusCode, Url};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, Semaphore, SemaphorePermit};
 use tokio::time::Instant;
 use tracing::{debug, warn};
 
@@ -76,6 +76,8 @@ struct Inner {
     base_url: Url,
     /// Token handling, when a provider is configured.
     auth: Option<Auth>,
+    /// One permit per HTTP exchange allowed in flight at once.
+    exchanges: Semaphore,
 }
 
 impl fmt::Debug for Inner {
@@ -281,6 +283,9 @@ impl Envoy {
     /// Send `spec` and return the successful response unread, for bodies
     /// that are consumed as a stream.
     ///
+    /// The exchange permit is released once the headers arrive, so an open
+    /// stream does not hold back other requests.
+    ///
     /// # Errors
     ///
     /// As [`Envoy::execute`].
@@ -288,7 +293,7 @@ impl Envoy {
         self.inner
             .respond(&spec)
             .await
-            .map(|(_path, response)| response)
+            .map(|(_path, response, _permit)| response)
     }
 
     /// Send `spec` and decode the JSON response.
@@ -426,25 +431,40 @@ impl Body {
 
 impl Inner {
     /// Send `spec`, refreshing once on 401, and return the URL path and body.
+    ///
+    /// The exchange permit is held until the body is read.
     async fn execute(&self, spec: &RequestSpec<'_>) -> Result<(String, String)> {
-        let (path, response) = self.respond(spec).await?;
-        Ok((path, response.text().await?))
+        let (path, response, permit) = self.respond(spec).await?;
+        let body = response.text().await?;
+        drop(permit);
+        Ok((path, body))
     }
 
-    /// Send `spec`, refreshing once on 401, and return the URL path and the
-    /// successful response before its body is read.
-    async fn respond(&self, spec: &RequestSpec<'_>) -> Result<(String, Response)> {
+    /// Send `spec`, refreshing once on 401, and return the URL path, the
+    /// successful response before its body is read, and the exchange permit
+    /// held for it.
+    ///
+    /// No permit is held while credentials are renewed, since renewal makes
+    /// exchanges of its own.
+    async fn respond(
+        &self,
+        spec: &RequestSpec<'_>,
+    ) -> Result<(String, Response, SemaphorePermit<'_>)> {
         let mut url = spec.path.resolve(&self.base_url)?;
         if !spec.query.is_empty() {
             url.query_pairs_mut().extend_pairs(spec.query);
         }
         let credentials = self.credentials(None).await?;
+        let mut permit = self.permit().await;
         let mut response = self.send(spec, &url, credentials.as_ref()).await?;
         if response.status() == StatusCode::UNAUTHORIZED
             && let Some(stale) = credentials
         {
             debug!(path = url.path(), "401, refreshing token and retrying");
+            drop(response);
+            drop(permit);
             let fresh = self.credentials(Some(stale.generation)).await?;
+            permit = self.permit().await;
             response = self.send(spec, &url, fresh.as_ref()).await?;
         }
         let status = response.status();
@@ -455,7 +475,19 @@ impl Inner {
                 status,
             });
         }
-        Ok((url.path().to_owned(), response))
+        Ok((url.path().to_owned(), response, permit))
+    }
+
+    /// Wait for a permit to start one HTTP exchange.
+    #[expect(
+        clippy::expect_used,
+        reason = "the semaphore is never closed, so acquiring cannot fail"
+    )]
+    async fn permit(&self) -> SemaphorePermit<'_> {
+        self.exchanges
+            .acquire()
+            .await
+            .expect("exchange semaphore is never closed")
     }
 
     /// Copy out the current credentials, renewing them first if needed.
@@ -563,6 +595,7 @@ impl Inner {
             .base_url
             .join(CHECK_JWT_PATH)
             .map_err(|e| Error::InvalidInput(format!("invalid base URL: {e}")))?;
+        let _permit = self.permit().await;
         let response = self
             .client
             .request(CHECK_JWT_METHOD, url)
