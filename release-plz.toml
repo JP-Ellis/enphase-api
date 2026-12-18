@@ -35,6 +35,8 @@ commit_preprocessors     = [
 commit_parsers           = [
   # Skip dependency-only chore/fix commits (e.g. from Renovate)
   { message = '^(chore|fix)\(deps.*\)', skip = true },
+  # Skip release PR commits; the bridge's also touch the root Cargo.lock
+  { message = '^chore\(enphase-(api|bridge)\): release v', skip = true },
   # Group commits by type
   { group = "<!-- 00 -->🚀 Features", message = "^feat" },
   { group = "<!-- 01 -->🐛 Bug Fixes", message = "^fix" },
