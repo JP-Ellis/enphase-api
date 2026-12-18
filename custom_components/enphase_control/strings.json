@@ -4,7 +4,9 @@
       "user": {
         "title": "Connect to the Envoy",
         "description": "Enter the address of the Envoy on your network.",
-        "data": { "host": "Host" }
+        "data": {
+          "host": "Host"
+        }
       },
       "auth_method": {
         "title": "Authentication",
@@ -18,17 +20,24 @@
       "enlighten": {
         "title": "Enphase Enlighten account",
         "description": "The credentials of the Enlighten account that owns this Envoy. Home Assistant fetches and renews tokens itself.",
-        "data": { "username": "Email", "password": "Password" }
+        "data": {
+          "username": "Email",
+          "password": "Password"
+        }
       },
       "token": {
         "title": "Envoy token",
         "description": "Paste an Envoy access token.",
-        "data": { "token": "Token" }
+        "data": {
+          "token": "Token"
+        }
       },
       "token_file": {
         "title": "Envoy token file",
         "description": "The path of a file holding an Envoy access token that something else keeps up to date.",
-        "data": { "token_file": "Token file path" }
+        "data": {
+          "token_file": "Token file path"
+        }
       },
       "owner_token": {
         "title": "Owner token",
@@ -49,6 +58,26 @@
     "installer_token_required": {
       "title": "An installer token is needed",
       "description": "The Envoy refused some controls for this token. The panel switch, export limit and grid profile need an installer token. The PV production limit works with an owner token. Reconfigure the Envoy with an installer token to use the rest."
+    }
+  },
+  "entity": {
+    "switch": {
+      "panels": {
+        "name": "Panels"
+      }
+    },
+    "number": {
+      "export_limit": {
+        "name": "Export limit"
+      },
+      "pv_limit": {
+        "name": "PV production limit"
+      }
+    },
+    "select": {
+      "grid_profile": {
+        "name": "Grid profile"
+      }
     }
   }
 }
