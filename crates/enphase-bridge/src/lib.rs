@@ -18,6 +18,9 @@
 extern crate alloc;
 
 mod command;
+#[cfg(test)]
+#[path = "../build/describe.rs"]
+mod describe;
 mod discovery;
 mod entity;
 mod read;
