@@ -197,7 +197,11 @@ fn futures_are_send() {
     let eid = DeviceEid::from(1);
     assert_send(envoy.system().info());
     assert_send(envoy.system().home());
-    assert_send(envoy.system().inventory());
+    assert_send(
+        envoy
+            .system()
+            .inventory(&crate::system::InventoryQuery::default()),
+    );
     assert_send(envoy.system().events());
     assert_send(envoy.system().inventory_table());
     assert_send(envoy.system().dcc_table());

@@ -85,6 +85,11 @@ impl System {
 
     /// List the gateway's devices, grouped by type (`GET /inventory.json`).
     ///
+    /// # Arguments
+    ///
+    /// * `query` - Whether to include deleted devices and the extended
+    ///   `device_status` flags.
+    ///
     /// # Returns
     ///
     /// One [`InventorySection`] per device type, in the order the gateway
@@ -96,8 +101,19 @@ impl System {
     /// [`Error::Decode`] if the body is not an inventory, and a transport or
     /// authentication error if the request cannot be made.
     #[inline]
-    pub async fn inventory(&self) -> Result<Vec<InventorySection>> {
-        self.get("/inventory.json").await
+    pub async fn inventory(&self, query: &InventoryQuery) -> Result<Vec<InventorySection>> {
+        let mut pairs = Vec::new();
+        if query.deep {
+            pairs.push(("deep", "1"));
+        }
+        if query.deleted {
+            pairs.push(("deleted", "1"));
+        }
+        let spec = RequestSpec {
+            query: &pairs,
+            ..RequestSpec::new(Method::GET, PathSpec::Raw("/inventory.json"))
+        };
+        self.envoy.execute_json(spec).await
     }
 
     /// Read the event log table (`GET /datatab/event_dt.rb`).
@@ -415,6 +431,48 @@ pub struct Enpower {
 
 // MARK: Inventory
 
+/// `device_status` flag set on a device switched off by command.
+const FORCED_OFF_FLAG: &str = "envoy.cond_flags.pcu_ctrl.pwrgenoffbycmd";
+
+/// What [`System::inventory`] asks the gateway to include.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct InventoryQuery {
+    /// Ask for the extended `device_status` flags (`deep=1`).
+    pub deep: bool,
+    /// Include deleted devices (`deleted=1`).
+    pub deleted: bool,
+}
+
+impl InventoryQuery {
+    /// A query for the default inventory: no deleted devices, no extended
+    /// flags.
+    #[inline]
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            deep: false,
+            deleted: false,
+        }
+    }
+
+    /// Set whether to ask for the extended `device_status` flags.
+    #[inline]
+    #[must_use]
+    pub const fn with_deep(mut self, deep: bool) -> Self {
+        self.deep = deep;
+        self
+    }
+
+    /// Set whether to include deleted devices.
+    #[inline]
+    #[must_use]
+    pub const fn with_deleted(mut self, deleted: bool) -> Self {
+        self.deleted = deleted;
+        self
+    }
+}
+
 /// A group of devices of one type in the gateway's inventory.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -467,6 +525,21 @@ pub struct InventoryDevice {
     pub provisioned: Option<bool>,
     /// Whether the device is operating.
     pub operating: Option<bool>,
+}
+
+impl InventoryDevice {
+    /// Whether the device was switched off by command.
+    ///
+    /// True when `device_status` holds
+    /// `envoy.cond_flags.pcu_ctrl.pwrgenoffbycmd`. Prefer this to the
+    /// power-state read, which can lag the power-line network.
+    #[inline]
+    #[must_use]
+    pub fn is_forced_off(&self) -> bool {
+        self.device_status
+            .iter()
+            .any(|flag| flag == FORCED_OFF_FLAG)
+    }
 }
 
 /// Control flags on an [`InventoryDevice`].
@@ -914,7 +987,7 @@ mod tests {
 
     use crate::auth::test_support::fixture;
     use crate::envoy::test_support::{fixture_response, mount_get, test_envoy};
-    use crate::system::System;
+    use crate::system::{InventoryDevice, InventoryQuery, System};
 
     /// Serve `fixture_name` at `GET path` and return a `System` accessor for it.
     async fn serve(server: &MockServer, path_str: &str, fixture_name: &str) -> System {
@@ -937,7 +1010,49 @@ mod tests {
 
     snapshot_test!(info_decodes, "/info", "info", info);
     snapshot_test!(home_decodes, "/home.json", "home", home);
-    snapshot_test!(inventory_decodes, "/inventory.json", "inventory", inventory);
+    #[tokio::test]
+    async fn inventory_decodes() {
+        let server = MockServer::start().await;
+        let system = serve(&server, "/inventory.json", "inventory").await;
+        let decoded = system
+            .inventory(&InventoryQuery::default())
+            .await
+            .expect("fixture decodes");
+        insta::assert_debug_snapshot!(decoded);
+    }
+
+    #[rstest]
+    #[case::default(InventoryQuery::default(), None)]
+    #[case::deep(InventoryQuery::new().with_deep(true), Some("deep=1"))]
+    #[case::deleted(InventoryQuery::new().with_deleted(true), Some("deleted=1"))]
+    #[case::both(
+        InventoryQuery::new().with_deep(true).with_deleted(true),
+        Some("deep=1&deleted=1")
+    )]
+    #[tokio::test]
+    async fn inventory_query(#[case] query: InventoryQuery, #[case] expected: Option<&str>) {
+        let server = MockServer::start().await;
+        let system = serve(&server, "/inventory.json", "inventory").await;
+
+        system.inventory(&query).await.expect("inventory decodes");
+
+        let requests = server.received_requests().await.expect("recording is on");
+        let sent: Vec<_> = requests.iter().map(|request| request.url.query()).collect();
+        assert_eq!(sent, [expected]);
+    }
+
+    #[rstest]
+    #[case::present(&["envoy.global.ok", "envoy.cond_flags.pcu_ctrl.pwrgenoffbycmd"], true)]
+    #[case::absent(&["envoy.global.ok"], false)]
+    #[case::empty(&[], false)]
+    fn is_forced_off(#[case] status: &[&str], #[case] expected: bool) {
+        let device = InventoryDevice {
+            device_status: status.iter().map(|&flag| flag.to_owned()).collect(),
+            ..InventoryDevice::default()
+        };
+        assert_eq!(device.is_forced_off(), expected);
+    }
+
     snapshot_test!(
         events_decode,
         "/datatab/event_dt.rb",
