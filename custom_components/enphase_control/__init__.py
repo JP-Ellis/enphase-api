@@ -5,9 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 
 from enphase_control import Auth, Controller
+from enphase_control import ConnectionError as EnphaseConnectionError
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import issue_registry as ir
 
 from .const import (
     AUTH_ENLIGHTEN,
@@ -18,8 +21,9 @@ from .const import (
     CONF_TOKEN_FILE,
     DOMAIN,
 )
+from .coordinator import EnphaseCoordinator, installer_token_issue_id
 
-type EnphaseConfigEntry = ConfigEntry[Controller]
+type EnphaseConfigEntry = ConfigEntry[EnphaseCoordinator]
 
 
 def token_path(hass: HomeAssistant, entry_id: str) -> str:
@@ -71,7 +75,15 @@ async def build_controller(hass: HomeAssistant, entry: ConfigEntry) -> Controlle
 
 async def async_setup_entry(hass: HomeAssistant, entry: EnphaseConfigEntry) -> bool:
     """Set up an Envoy from a config entry."""
-    entry.runtime_data = await build_controller(hass, entry)
+    controller = await build_controller(hass, entry)
+    try:
+        device = await controller.device_info()
+    except EnphaseConnectionError as error:
+        msg = f"Cannot reach the Envoy: {error}"
+        raise ConfigEntryNotReady(msg) from error
+    coordinator = EnphaseCoordinator(hass, entry, controller, device)
+    await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = coordinator
     return True
 
 
@@ -81,6 +93,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: EnphaseConfigEntry) -> 
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Delete the entry's token file."""
+    """Delete the entry's token file and repair issue."""
+    ir.async_delete_issue(hass, DOMAIN, installer_token_issue_id(entry.entry_id))
     path = Path(token_path(hass, entry.entry_id))
     await hass.async_add_executor_job(lambda: path.unlink(missing_ok=True))

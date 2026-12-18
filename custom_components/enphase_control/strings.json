@@ -44,5 +44,11 @@
     "abort": {
       "already_configured": "This Envoy is already configured."
     }
+  },
+  "issues": {
+    "installer_token_required": {
+      "title": "An installer token is needed",
+      "description": "The Envoy refused some controls for this token. The panel switch, export limit and grid profile need an installer token. The PV production limit works with an owner token. Reconfigure the Envoy with an installer token to use the rest."
+    }
   }
 }
