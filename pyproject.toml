@@ -8,6 +8,7 @@ dependencies    = []
 [dependency-groups]
 dev = [
   "enphase-control",
+  "mypy",
   "pytest",
   "pytest-asyncio",
   "pytest-homeassistant-custom-component",

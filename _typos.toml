@@ -2,6 +2,10 @@
 # Captured gateway responses and their snapshots are data, not prose.
 extend-exclude = ["fixtures/", "src/snapshots/"]
 
-[default.extend-words]
-# The gateway's part-number element in /info.
-pn = "pn"
+[default]
+# JWTs are base64url data.
+extend-ignore-re = ["eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*"]
+
+  [default.extend-words]
+  # The gateway's part-number element in /info.
+  pn = "pn"

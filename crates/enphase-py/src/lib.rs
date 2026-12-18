@@ -1,10 +1,14 @@
 //! Python bindings for the Enphase Envoy API client.
 
+extern crate alloc;
+
+pub mod binding;
 pub mod controls;
 pub mod error;
 pub mod snapshot;
 #[cfg(test)]
 mod test_support;
+pub mod token_file;
 
 use pyo3::prelude::*;
 
@@ -12,5 +16,5 @@ use pyo3::prelude::*;
 #[pymodule(name = "_native")]
 fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("__version__", env!("CARGO_PKG_VERSION"))?;
-    Ok(())
+    binding::register(module)
 }
