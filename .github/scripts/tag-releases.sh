@@ -44,9 +44,17 @@ for spec in "$@"; do
     echo "::warning::$name $version is on crates.io but has no $tag tag; not tagging it."
     continue
   fi
-  # The last first-parent commit touching the changelog or manifest is the
-  # release PR's squash merge, or its last commit after a rebase merge.
-  commit=$(git log -1 --first-parent --format=%H -- "$changelog" "$manifest")
+  # The release commit is the later of the last first-parent commits that
+  # set the version and that touched the changelog: the release PR's squash
+  # merge, or its last such commit after a rebase merge. Later commits that
+  # touch the manifest without changing the version are not part of it.
+  log=(git log -1 --first-parent --diff-merges=first-parent --no-patch --format=%H)
+  set_version=$("${log[@]}" -G "^version *= *\"${version//./\\.}\"" -- "$manifest")
+  changed_log=$("${log[@]}" -- "$changelog")
+  commit=$changed_log
+  if [[ -n $set_version ]] && git merge-base --is-ancestor "$changed_log" "$set_version"; then
+    commit=$set_version
+  fi
   git tag -a "$tag" -m "$tag" "$commit"
   git push -q "$remote" "refs/tags/$tag"
   echo "$tag"
