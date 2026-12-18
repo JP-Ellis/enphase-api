@@ -108,3 +108,8 @@ members  = ["crates/enphase-bridge"]
 
     [workspace.lints.rustdoc]
     missing_crate_level_docs = "warn"
+
+# Release builds of the bridge, made by cargo-dist (dist-workspace.toml).
+[profile.dist]
+inherits = "release"
+lto      = "thin"
