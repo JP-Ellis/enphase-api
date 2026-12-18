@@ -4,10 +4,14 @@ expression: decoded
 ---
 [
     InventorySection {
-        kind: "PCU",
+        kind: Some(
+            "PCU",
+        ),
         devices: [
             InventoryDevice {
-                serial_num: "121212121201",
+                serial_num: Some(
+                    "121212121201",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -62,7 +66,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121202",
+                serial_num: Some(
+                    "121212121202",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -117,7 +123,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121203",
+                serial_num: Some(
+                    "121212121203",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -172,7 +180,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121204",
+                serial_num: Some(
+                    "121212121204",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -227,7 +237,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121205",
+                serial_num: Some(
+                    "121212121205",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -282,7 +294,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121206",
+                serial_num: Some(
+                    "121212121206",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -337,7 +351,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121207",
+                serial_num: Some(
+                    "121212121207",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -392,7 +408,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121208",
+                serial_num: Some(
+                    "121212121208",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -447,7 +465,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121209",
+                serial_num: Some(
+                    "121212121209",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -502,7 +522,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121210",
+                serial_num: Some(
+                    "121212121210",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -557,7 +579,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121211",
+                serial_num: Some(
+                    "121212121211",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -612,7 +636,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121212",
+                serial_num: Some(
+                    "121212121212",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -667,7 +693,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121213",
+                serial_num: Some(
+                    "121212121213",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -722,7 +750,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121214",
+                serial_num: Some(
+                    "121212121214",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -777,7 +807,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121215",
+                serial_num: Some(
+                    "121212121215",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -832,7 +864,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121216",
+                serial_num: Some(
+                    "121212121216",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -887,7 +921,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121217",
+                serial_num: Some(
+                    "121212121217",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -942,7 +978,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121218",
+                serial_num: Some(
+                    "121212121218",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -997,7 +1035,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121219",
+                serial_num: Some(
+                    "121212121219",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -1052,7 +1092,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121220",
+                serial_num: Some(
+                    "121212121220",
+                ),
                 part_num: Some(
                     "800-01127-r02",
                 ),
@@ -1109,14 +1151,20 @@ expression: decoded
         ],
     },
     InventorySection {
-        kind: "ACB",
+        kind: Some(
+            "ACB",
+        ),
         devices: [],
     },
     InventorySection {
-        kind: "NSRB",
+        kind: Some(
+            "NSRB",
+        ),
         devices: [
             InventoryDevice {
-                serial_num: "121212121221",
+                serial_num: Some(
+                    "121212121221",
+                ),
                 part_num: Some(
                     "800-00598-r04",
                 ),
@@ -1171,7 +1219,9 @@ expression: decoded
                 ),
             },
             InventoryDevice {
-                serial_num: "121212121222",
+                serial_num: Some(
+                    "121212121222",
+                ),
                 part_num: Some(
                     "800-00598-r04",
                 ),
@@ -1228,7 +1278,9 @@ expression: decoded
         ],
     },
     InventorySection {
-        kind: "ESUB",
+        kind: Some(
+            "ESUB",
+        ),
         devices: [],
     },
 ]

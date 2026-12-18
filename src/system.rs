@@ -212,20 +212,21 @@ impl System {
 // MARK: Info
 
 /// The gateway's identity, from [`System::info`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Info {
     /// Gateway serial number.
-    pub serial: String,
+    pub serial: Option<String>,
     /// Gateway part number, such as `800-00654-r06`.
-    pub part_number: String,
+    pub part_number: Option<String>,
     /// Gateway firmware version, such as `D7.4.22`.
-    pub software_version: String,
+    pub software_version: Option<String>,
     /// Supported local API version.
     pub api_version: Option<u32>,
     /// Whether the gateway requires a token on protected endpoints.
     pub web_tokens: Option<bool>,
     /// Installed software packages.
+    #[serde(default)]
     pub packages: Vec<Package>,
 }
 
@@ -415,22 +416,23 @@ pub struct Enpower {
 // MARK: Inventory
 
 /// A group of devices of one type in the gateway's inventory.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct InventorySection {
     /// Device type, such as `"PCU"` for inverters.
     #[serde(rename = "type")]
-    pub kind: String,
+    pub kind: Option<String>,
     /// Devices of this type.
+    #[serde(default)]
     pub devices: Vec<InventoryDevice>,
 }
 
 /// A device in an [`InventorySection`].
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct InventoryDevice {
     /// Serial number.
-    pub serial_num: String,
+    pub serial_num: Option<String>,
     /// Part number.
     pub part_num: Option<String>,
     /// When the device was installed, in seconds since the epoch, as text.
@@ -848,6 +850,7 @@ impl SingleRate {
 #[derive(Deserialize)]
 struct WireEnvoyInfo {
     /// The `<device>` element.
+    #[serde(default)]
     device: WireDevice,
     /// The `<web-tokens>` element.
     #[serde(rename = "web-tokens")]
@@ -858,14 +861,14 @@ struct WireEnvoyInfo {
 }
 
 /// The `<device>` element.
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 struct WireDevice {
     /// Serial number.
-    sn: String,
+    sn: Option<String>,
     /// Part number.
-    pn: String,
+    pn: Option<String>,
     /// Firmware version.
-    software: String,
+    software: Option<String>,
     /// API version.
     apiver: Option<u32>,
 }

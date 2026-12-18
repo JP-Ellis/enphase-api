@@ -30,8 +30,9 @@ async fn envoy_controls_end_to_end() {
             .system()
             .info()
             .await
-            .expect("gateway reports its serial")
+            .expect("gateway answers /info")
             .serial
+            .expect("gateway reports its serial")
     };
     let envoy = Envoy::builder()
         .host(&host)
