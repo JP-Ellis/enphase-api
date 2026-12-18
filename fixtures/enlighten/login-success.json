@@ -1,6 +1,29 @@
 {
   "name": "login-success",
   "status_code": 200,
-  "headers": ["content-type: application/json; charset=utf-8"],
-  "body": "{\"message\":\"success\",\"session_id\":\"SANITIZED_SESSION\",\"manager_token\":\"eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiIxMjEyMTIxMjEyMTIiLCJlbnBoYXNlVXNlciI6Im93bmVyIiwiZXhwIjo0MTAyNDQ0ODAwfQ.sig\",\"is_consumer\":true}"
+  "headers": [
+    "HTTP/1.1 200 OK\r",
+    "Server: nginx\r",
+    "Date: Mon, 01 Jan 2024 00:00:00 GMT\r",
+    "Content-Type: application/json; charset=utf-8\r",
+    "Transfer-Encoding: chunked\r",
+    "Connection: keep-alive\r",
+    "Vary: Accept-Encoding\r",
+    "Cache-Control: max-age=0, private, must-revalidate\r",
+    "Content-Security-Policy: font-src 'self' https: data:; img-src 'self' http://www.google-analytics.com https: blob: data:; object-src 'none'; style-src 'self' https: 'unsafe-inline'; frame-ancestors https://*.enphaseenergy.com;\r",
+    "Etag: W/\"cc992838c425f8475119d595a376285c\"\r",
+    "Expect-Ct: max-age=1728000, enforce\r",
+    "Set-Cookie: SANITIZED_COOKIE; path=/; expires=Sat, 18 Dec 2027 00:27:35 GMT; secure; HttpOnly; SameSite=Lax\r",
+    "Set-Cookie: SANITIZED_COOKIE; domain=.enphaseenergy.com; path=/; SameSite=None; secure\r",
+    "Set-Cookie: SANITIZED_COOKIE; path=/; max-age=315569520; secure; HttpOnly; SameSite=Lax\r",
+    "Status: 200 OK\r",
+    "Strict-Transport-Security: max-age=31536000; includeSubDomains\r",
+    "X-Content-Type-Options: nosniff\r",
+    "X-Frame-Options: SAMEORIGIN\r",
+    "X-Request-Id: b787086172d2261f657fa59afb1eb81d\r",
+    "X-Xss-Protection: 1; mode=block\r",
+    "Accept-CH: Sec-CH-UA-Platform-Version, Sec-CH-UA-Arch, Sec-CH-UA-Bitness, Sec-CH-UA-Model, Sec-CH-UA-Full-Version-List\r",
+    "\r"
+  ],
+  "body": "{\"message\":\"success\",\"session_id\":\"redacted\",\"manager_token\":\"eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiIxMjEyMTIxMjEyMTIiLCJlbnBoYXNlVXNlciI6Im93bmVyIiwiZXhwIjo0MTAyNDQ0ODAwfQ.sig\",\"is_consumer\":false,\"system_id\":0,\"redirect_url\":\"\"}\n"
 }

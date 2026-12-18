@@ -3,8 +3,14 @@ source: src/meters.rs
 expression: decoded
 ---
 StorageCt {
-    err: Some(
-        "404 - Not Found",
-    ),
-    fields: {},
+    err: None,
+    fields: {
+        "isCalibrated": Bool(true),
+        "storage_cfg": Object {
+            "cons_ch_mask": Number(4),
+            "cons_ct_present": Bool(false),
+            "prod_ch_mask": Number(4),
+            "prod_ct_present": Bool(false),
+        },
+    },
 }

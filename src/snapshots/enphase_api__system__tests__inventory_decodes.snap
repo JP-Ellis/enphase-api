@@ -7,18 +7,18 @@ expression: decoded
         kind: "PCU",
         devices: [
             InventoryDevice {
-                serial_num: "123456789110",
+                serial_num: "121212121201",
                 part_num: Some(
-                    "800-01714-r02",
+                    "800-01127-r02",
                 ),
                 installed: Some(
-                    "1671630660",
+                    "1712899841",
                 ),
                 device_status: [
-                    "envoy.global.ok",
+                    "envoy.cond_flags.pcu_ctrl.pwrgenoffbycmd",
                 ],
                 last_rpt_date: Some(
-                    "1686944603",
+                    "1797554056",
                 ),
                 admin_state: Some(
                     1,
@@ -27,19 +27,184 @@ expression: decoded
                     1,
                 ),
                 created_date: Some(
-                    "1671630660",
+                    "1712899841",
                 ),
                 img_load_date: Some(
-                    "1613405094",
+                    "1763497897",
                 ),
                 img_pnum_running: Some(
-                    "520-00082-r01-v04.27.04",
+                    "520-00082-r01-v04.30.32",
                 ),
                 ptpn: Some(
-                    "540-00169-r01-v04.27.09",
+                    "540-00169-r01-v04.30.12",
                 ),
                 chaneid: Some(
                     1627390225,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    false,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121202",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899844",
+                ),
+                device_status: [
+                    "envoy.cond_flags.pcu_ctrl.pwrgenoffbycmd",
+                ],
+                last_rpt_date: Some(
+                    "1797554057",
+                ),
+                admin_state: Some(
+                    1,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899844",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627390481,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    false,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121203",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899852",
+                ),
+                device_status: [
+                    "envoy.cond_flags.pcu_ctrl.pwrgenoffbycmd",
+                ],
+                last_rpt_date: Some(
+                    "1797554057",
+                ),
+                admin_state: Some(
+                    1,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899852",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627390737,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    false,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121204",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899859",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553727",
+                ),
+                admin_state: Some(
+                    1,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899859",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627390993,
                 ),
                 device_control: [
                     DeviceControl {
@@ -58,22 +223,22 @@ expression: decoded
                     true,
                 ),
                 operating: Some(
-                    true,
+                    false,
                 ),
             },
             InventoryDevice {
-                serial_num: "123456789104",
+                serial_num: "121212121205",
                 part_num: Some(
-                    "800-01714-r02",
+                    "800-01127-r02",
                 ),
                 installed: Some(
-                    "1671630664",
+                    "1712899863",
                 ),
                 device_status: [
                     "envoy.global.ok",
                 ],
                 last_rpt_date: Some(
-                    "1686944604",
+                    "1797553728",
                 ),
                 admin_state: Some(
                     1,
@@ -82,19 +247,19 @@ expression: decoded
                     1,
                 ),
                 created_date: Some(
-                    "1671630664",
+                    "1712899863",
                 ),
                 img_load_date: Some(
-                    "1613405094",
+                    "1763497897",
                 ),
                 img_pnum_running: Some(
-                    "520-00082-r01-v04.27.04",
+                    "520-00082-r01-v04.30.32",
                 ),
                 ptpn: Some(
-                    "540-00169-r01-v04.27.09",
+                    "540-00169-r01-v04.30.12",
                 ),
                 chaneid: Some(
-                    1627390481,
+                    1627391249,
                 ),
                 device_control: [
                     DeviceControl {
@@ -105,6 +270,950 @@ expression: decoded
                 ],
                 producing: Some(
                     true,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121206",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899867",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553757",
+                ),
+                admin_state: Some(
+                    1,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899867",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627391505,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    true,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121207",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899870",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553758",
+                ),
+                admin_state: Some(
+                    1,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899870",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627391761,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    true,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121208",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899873",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553759",
+                ),
+                admin_state: Some(
+                    2,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899873",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627392017,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    true,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121209",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899873",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553759",
+                ),
+                admin_state: Some(
+                    2,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899873",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627392273,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    true,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121210",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899874",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553788",
+                ),
+                admin_state: Some(
+                    2,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899874",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627392529,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    true,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121211",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899874",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553788",
+                ),
+                admin_state: Some(
+                    2,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899874",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627392785,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    true,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121212",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899874",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553789",
+                ),
+                admin_state: Some(
+                    2,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899874",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627393041,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    true,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121213",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899874",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553790",
+                ),
+                admin_state: Some(
+                    2,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899874",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627393297,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    true,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121214",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899874",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553817",
+                ),
+                admin_state: Some(
+                    2,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899874",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627393553,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    true,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121215",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899875",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553818",
+                ),
+                admin_state: Some(
+                    2,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899875",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627393809,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    true,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121216",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899875",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553819",
+                ),
+                admin_state: Some(
+                    2,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899875",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627394065,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    true,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121217",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899876",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553820",
+                ),
+                admin_state: Some(
+                    2,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899876",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627394321,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    true,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121218",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899876",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553821",
+                ),
+                admin_state: Some(
+                    2,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899876",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627394577,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    true,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121219",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899876",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553821",
+                ),
+                admin_state: Some(
+                    2,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899876",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627394833,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    true,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121220",
+                part_num: Some(
+                    "800-01127-r02",
+                ),
+                installed: Some(
+                    "1712899876",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553822",
+                ),
+                admin_state: Some(
+                    2,
+                ),
+                dev_type: Some(
+                    1,
+                ),
+                created_date: Some(
+                    "1712899876",
+                ),
+                img_load_date: Some(
+                    "1763497897",
+                ),
+                img_pnum_running: Some(
+                    "520-00082-r01-v04.30.32",
+                ),
+                ptpn: Some(
+                    "540-00169-r01-v04.30.12",
+                ),
+                chaneid: Some(
+                    1627395089,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    true,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    false,
+                ),
+            },
+        ],
+    },
+    InventorySection {
+        kind: "ACB",
+        devices: [],
+    },
+    InventorySection {
+        kind: "NSRB",
+        devices: [
+            InventoryDevice {
+                serial_num: "121212121221",
+                part_num: Some(
+                    "800-00598-r04",
+                ),
+                installed: Some(
+                    "1712899848",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553823",
+                ),
+                admin_state: Some(
+                    1,
+                ),
+                dev_type: Some(
+                    12,
+                ),
+                created_date: Some(
+                    "1712899848",
+                ),
+                img_load_date: Some(
+                    "1522376696",
+                ),
+                img_pnum_running: Some(
+                    "520-00086-r01-v02.12.07",
+                ),
+                ptpn: Some(
+                    "540-00139-r01-v02.12.00",
+                ),
+                chaneid: Some(
+                    1811939601,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    false,
+                ),
+                communicating: Some(
+                    true,
+                ),
+                provisioned: Some(
+                    true,
+                ),
+                operating: Some(
+                    true,
+                ),
+            },
+            InventoryDevice {
+                serial_num: "121212121222",
+                part_num: Some(
+                    "800-00598-r04",
+                ),
+                installed: Some(
+                    "1712899881",
+                ),
+                device_status: [
+                    "envoy.global.ok",
+                ],
+                last_rpt_date: Some(
+                    "1797553824",
+                ),
+                admin_state: Some(
+                    2,
+                ),
+                dev_type: Some(
+                    12,
+                ),
+                created_date: Some(
+                    "1712899881",
+                ),
+                img_load_date: Some(
+                    "1522376696",
+                ),
+                img_pnum_running: Some(
+                    "520-00086-r01-v02.12.07",
+                ),
+                ptpn: Some(
+                    "540-00139-r01-v02.12.00",
+                ),
+                chaneid: Some(
+                    1811939857,
+                ),
+                device_control: [
+                    DeviceControl {
+                        gficlearset: Some(
+                            false,
+                        ),
+                    },
+                ],
+                producing: Some(
+                    false,
                 ),
                 communicating: Some(
                     true,
@@ -119,7 +1228,7 @@ expression: decoded
         ],
     },
     InventorySection {
-        kind: "ACB",
+        kind: "ESUB",
         devices: [],
     },
 ]

@@ -5,10 +5,10 @@ expression: decoded
 [
     InverterOutput {
         serial_number: Some(
-            "123456789011",
+            "121212121201",
         ),
         last_report_date: Some(
-            1685910322,
+            1797553423,
         ),
         dev_type: Some(
             1,
@@ -17,15 +17,15 @@ expression: decoded
             0,
         ),
         max_report_watts: Some(
-            367,
+            0,
         ),
     },
     InverterOutput {
         serial_number: Some(
-            "123456789012",
+            "121212121202",
         ),
         last_report_date: Some(
-            1685910360,
+            1797553453,
         ),
         dev_type: Some(
             1,
@@ -34,7 +34,313 @@ expression: decoded
             0,
         ),
         max_report_watts: Some(
-            367,
+            0,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121203",
+        ),
+        last_report_date: Some(
+            1797553604,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            0,
+        ),
+        max_report_watts: Some(
+            0,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121204",
+        ),
+        last_report_date: Some(
+            1797553726,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            327,
+        ),
+        max_report_watts: Some(
+            327,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121205",
+        ),
+        last_report_date: Some(
+            1797553727,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            226,
+        ),
+        max_report_watts: Some(
+            237,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121206",
+        ),
+        last_report_date: Some(
+            1797553756,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            336,
+        ),
+        max_report_watts: Some(
+            336,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121207",
+        ),
+        last_report_date: Some(
+            1797553757,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            336,
+        ),
+        max_report_watts: Some(
+            336,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121208",
+        ),
+        last_report_date: Some(
+            1797553758,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            335,
+        ),
+        max_report_watts: Some(
+            335,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121209",
+        ),
+        last_report_date: Some(
+            1797553758,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            341,
+        ),
+        max_report_watts: Some(
+            341,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121210",
+        ),
+        last_report_date: Some(
+            1797553787,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            341,
+        ),
+        max_report_watts: Some(
+            341,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121211",
+        ),
+        last_report_date: Some(
+            1797553787,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            285,
+        ),
+        max_report_watts: Some(
+            285,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121212",
+        ),
+        last_report_date: Some(
+            1797553788,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            339,
+        ),
+        max_report_watts: Some(
+            339,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121213",
+        ),
+        last_report_date: Some(
+            1797553789,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            287,
+        ),
+        max_report_watts: Some(
+            287,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121214",
+        ),
+        last_report_date: Some(
+            1797553816,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            291,
+        ),
+        max_report_watts: Some(
+            291,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121215",
+        ),
+        last_report_date: Some(
+            1797553817,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            339,
+        ),
+        max_report_watts: Some(
+            339,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121216",
+        ),
+        last_report_date: Some(
+            1797553818,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            284,
+        ),
+        max_report_watts: Some(
+            284,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121217",
+        ),
+        last_report_date: Some(
+            1797553820,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            280,
+        ),
+        max_report_watts: Some(
+            280,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121218",
+        ),
+        last_report_date: Some(
+            1797553819,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            340,
+        ),
+        max_report_watts: Some(
+            340,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121219",
+        ),
+        last_report_date: Some(
+            1797553820,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            339,
+        ),
+        max_report_watts: Some(
+            339,
+        ),
+    },
+    InverterOutput {
+        serial_number: Some(
+            "121212121220",
+        ),
+        last_report_date: Some(
+            1797553822,
+        ),
+        dev_type: Some(
+            1,
+        ),
+        last_report_watts: Some(
+            285,
+        ),
+        max_report_watts: Some(
+            285,
         ),
     },
 ]

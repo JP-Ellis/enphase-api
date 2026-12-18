@@ -1,5 +1,16 @@
 {
   "name": "meters-storage-setting",
   "status_code": 200,
-  "body": "{\"err\":\"404 - Not Found\"}"
+  "headers": [
+    "HTTP/1.1 200 OK\r",
+    "Server: openresty/VERSION_REMOVED\r",
+    "Date: Mon, 01 Jan 2024 00:00:00 GMT\r",
+    "Content-Length: 177\r",
+    "Connection: keep-alive\r",
+    "Strict-Transport-Security: max-age=63072000; includeSubdomains\r",
+    "X-Frame-Options: DENY\r",
+    "X-Content-Type-Options: nosniff\r",
+    "\r"
+  ],
+  "body": "{\n    \"isCalibrated\": true,\n    \"storage_cfg\": {\n        \"prod_ct_present\": false,\n        \"cons_ct_present\": false,\n        \"prod_ch_mask\": 4,\n        \"cons_ch_mask\": 4\n    }\n}\n"
 }

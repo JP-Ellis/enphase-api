@@ -6,7 +6,7 @@ Tariff {
     currency: Some(
         Currency {
             code: Some(
-                "GBP",
+                "AUD",
             ),
             extra: {},
         },
@@ -31,16 +31,19 @@ Tariff {
             charge_from_grid: Some(
                 false,
             ),
-            extra: {},
+            extra: {
+                "date": String("1778236229"),
+                "opt_schedules": Bool(false),
+            },
         },
     ),
     single_rate: Some(
         SingleRate {
             rate: Some(
-                0.3279,
+                0.0,
             ),
             sell: Some(
-                0.12,
+                0.0,
             ),
             extra: {},
         },
@@ -51,5 +54,7 @@ Tariff {
     seasons_sell: Some(
         [],
     ),
-    extra: {},
+    extra: {
+        "date": String("1712927586"),
+    },
 }

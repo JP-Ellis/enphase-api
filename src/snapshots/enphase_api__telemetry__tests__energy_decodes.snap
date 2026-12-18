@@ -8,16 +8,16 @@ Energy {
             pcu: Some(
                 EnergyTotals {
                     watt_hours_today: Some(
-                        13251,
+                        11943,
                     ),
                     watt_hours_seven_days: Some(
-                        91306,
+                        275219,
                     ),
                     watt_hours_lifetime: Some(
-                        8250671,
+                        18328071,
                     ),
                     watts_now: Some(
-                        596,
+                        5311,
                     ),
                 },
             ),
@@ -46,7 +46,7 @@ Energy {
                         0,
                     ),
                     watt_hours_lifetime: Some(
-                        0,
+                        18268571,
                     ),
                     watts_now: Some(
                         0,
@@ -66,7 +66,7 @@ Energy {
                         0,
                     ),
                     watt_hours_lifetime: Some(
-                        0,
+                        24768719,
                     ),
                     watts_now: Some(
                         0,

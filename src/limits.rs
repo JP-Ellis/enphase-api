@@ -589,7 +589,7 @@ mod tests {
                 limit.limit_w(),
                 limit.slew_rate()
             ),
-            (true, LimitMode::Export, Some(0.0_f64), Some(100.0_f64))
+            (false, LimitMode::Production, None, None)
         );
     }
 

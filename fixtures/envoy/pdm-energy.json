@@ -1,5 +1,16 @@
 {
   "name": "pdm-energy",
   "status_code": 200,
-  "body": "{\"production\":{\"pcu\":{\"wattHoursToday\":13251,\"wattHoursSevenDays\":91306,\"wattHoursLifetime\":8250671,\"wattsNow\":596},\"rgm\":{\"wattHoursToday\":0,\"wattHoursSevenDays\":0,\"wattHoursLifetime\":0,\"wattsNow\":0},\"eim\":{\"wattHoursToday\":0,\"wattHoursSevenDays\":0,\"wattHoursLifetime\":0,\"wattsNow\":0}},\"consumption\":{\"eim\":{\"wattHoursToday\":0,\"wattHoursSevenDays\":0,\"wattHoursLifetime\":0,\"wattsNow\":0}}}\n"
+  "headers": [
+    "HTTP/1.1 200 OK\r",
+    "Server: openresty/VERSION_REMOVED\r",
+    "Date: Mon, 01 Jan 2024 00:00:00 GMT\r",
+    "Content-Length: 728\r",
+    "Connection: keep-alive\r",
+    "Strict-Transport-Security: max-age=63072000; includeSubdomains\r",
+    "X-Frame-Options: DENY\r",
+    "X-Content-Type-Options: nosniff\r",
+    "\r"
+  ],
+  "body": "{\n    \"production\": {\n        \"pcu\": {\n            \"wattHoursToday\": 11943,\n            \"wattHoursSevenDays\": 275219,\n            \"wattHoursLifetime\": 18328071,\n            \"wattsNow\": 5311\n        },\n        \"rgm\": {\n            \"wattHoursToday\": 0,\n            \"wattHoursSevenDays\": 0,\n            \"wattHoursLifetime\": 0,\n            \"wattsNow\": 0\n        },\n        \"eim\": {\n            \"wattHoursToday\": 0,\n            \"wattHoursSevenDays\": 0,\n            \"wattHoursLifetime\": 18268571,\n            \"wattsNow\": 0\n        }\n    },\n    \"consumption\": {\n        \"eim\": {\n            \"wattHoursToday\": 0,\n            \"wattHoursSevenDays\": 0,\n            \"wattHoursLifetime\": 24768719,\n            \"wattsNow\": 0\n        }\n    }\n}\n"
 }

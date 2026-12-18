@@ -4,36 +4,30 @@ expression: decoded
 ---
 Home {
     software_build_epoch: Some(
-        1642480978,
+        1778068307,
     ),
-    is_nonvoy: Some(
-        false,
-    ),
-    db_size: Some(
-        6168576,
-    ),
-    db_percent_full: Some(
-        "  1.63",
-    ),
+    is_nonvoy: None,
+    db_size: None,
+    db_percent_full: None,
     timezone: Some(
-        "Europe/London",
+        "Australia/Melbourne",
     ),
     current_date: Some(
-        "06/04/2023",
+        "12/18/2026",
     ),
     current_time: Some(
-        "14:13",
+        "11:34",
     ),
     network: Some(
         NetworkSummary {
             web_comm: Some(
-                true,
+                false,
             ),
             ever_reported_to_enlighten: Some(
                 true,
             ),
             last_enlighten_report_time: Some(
-                1685883908,
+                1779502523,
             ),
             primary_interface: Some(
                 "wlan0",
@@ -47,7 +41,7 @@ Home {
                         "eth0",
                     ),
                     mac: Some(
-                        "00:11:22:33:44:55",
+                        "00:00:5e:00:53:00",
                     ),
                     dhcp: Some(
                         true,
@@ -77,16 +71,16 @@ Home {
                         "wlan0",
                     ),
                     mac: Some(
-                        "66:77:88:99:AA:BB",
+                        "00:00:5e:00:53:00",
                     ),
                     dhcp: Some(
                         true,
                     ),
                     ip: Some(
-                        "192.168.0.100",
+                        "192.0.2.1",
                     ),
                     signal_strength: Some(
-                        2,
+                        3,
                     ),
                     signal_strength_max: Some(
                         5,
@@ -116,7 +110,7 @@ Home {
     comm: Some(
         CommSummary {
             num: Some(
-                14,
+                21,
             ),
             level: Some(
                 5,
@@ -124,7 +118,7 @@ Home {
             pcu: Some(
                 CommStatus {
                     num: Some(
-                        14,
+                        20,
                     ),
                     level: Some(
                         5,
@@ -148,10 +142,10 @@ Home {
             nsrb: Some(
                 CommStatus {
                     num: Some(
-                        0,
+                        2,
                     ),
                     level: Some(
-                        0,
+                        5,
                     ),
                     level_24g: None,
                     level_subg: None,
@@ -188,9 +182,7 @@ Home {
         },
     ),
     alerts: [],
-    update_status: Some(
-        "satisfied",
-    ),
+    update_status: None,
     wireless_connection: [
         WirelessConnection {
             signal_strength: Some(
@@ -200,35 +192,12 @@ Home {
                 0,
             ),
             kind: Some(
-                "zigbee",
+                "BLE",
             ),
             connected: Some(
-                false,
-            ),
-        },
-        WirelessConnection {
-            signal_strength: Some(
-                0,
-            ),
-            signal_strength_max: Some(
-                0,
-            ),
-            kind: Some(
-                "subghz",
-            ),
-            connected: Some(
-                false,
+                true,
             ),
         },
     ],
-    enpower: Some(
-        Enpower {
-            connected: Some(
-                false,
-            ),
-            grid_status: Some(
-                "closed",
-            ),
-        },
-    ),
+    enpower: None,
 }

@@ -10,19 +10,19 @@ expression: decoded
                     "L1",
                 ),
                 active_power: Some(
-                    -658.588,
+                    -12.379,
                 ),
                 reactive_power: Some(
-                    -60.154,
+                    -1117.123,
                 ),
                 voltage: Some(
-                    229.632,
+                    239.111,
                 ),
                 current: Some(
-                    2.885,
+                    5.373,
                 ),
                 freq: Some(
-                    50.0,
+                    50.125,
                 ),
             },
             GridChannel {
@@ -30,19 +30,19 @@ expression: decoded
                     "L2",
                 ),
                 active_power: Some(
-                    -676.405,
+                    -0.0,
                 ),
                 reactive_power: Some(
-                    -67.361,
+                    0.0,
                 ),
                 voltage: Some(
-                    230.234,
+                    4.408,
                 ),
                 current: Some(
-                    2.939,
+                    -0.0,
                 ),
                 freq: Some(
-                    50.0,
+                    50.125,
                 ),
             },
             GridChannel {
@@ -50,19 +50,19 @@ expression: decoded
                     "L3",
                 ),
                 active_power: Some(
-                    -687.344,
+                    -0.24,
                 ),
                 reactive_power: Some(
-                    -62.442,
+                    0.0,
                 ),
                 voltage: Some(
-                    230.654,
+                    6.349,
                 ),
                 current: Some(
-                    2.996,
+                    0.169,
                 ),
                 freq: Some(
-                    50.0,
+                    50.125,
                 ),
             },
         ],

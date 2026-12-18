@@ -1,6 +1,16 @@
 {
   "name": "dpel-get",
   "status_code": 200,
-  "headers": ["HTTP/1.1 200 OK\r", "Content-Type: application/json\r", "\r"],
-  "body": "{\"dynamic_pel_settings\":{\"enable\":true,\"export_limit\":true,\"limit_value_W\":0.0,\"slew_rate\":100.0,\"enable_dynamic_limiting\":false},\"filename\":\"site_settings\",\"version\":\"00.00.01\"}"
+  "headers": [
+    "HTTP/1.1 200 OK\r",
+    "Server: openresty/VERSION_REMOVED\r",
+    "Date: Mon, 01 Jan 2024 00:00:00 GMT\r",
+    "Content-Length: 162\r",
+    "Connection: keep-alive\r",
+    "Strict-Transport-Security: max-age=63072000; includeSubdomains\r",
+    "X-Frame-Options: DENY\r",
+    "X-Content-Type-Options: nosniff\r",
+    "\r"
+  ],
+  "body": "{\n    \"date\": \"2018-04-11 16:40:45 UTC\",\n    \"dynamic_pel_settings\": {\n        \"enable\": false\n    },\n    \"filename\": \"site_settings\",\n    \"version\": \"00.00.01\"\n}\n"
 }

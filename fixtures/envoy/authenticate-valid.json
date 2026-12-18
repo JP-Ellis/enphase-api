@@ -8,7 +8,7 @@
     "Content-Type: application/octet-stream\r",
     "Content-Length: 37\r",
     "Connection: keep-alive\r",
-    "Set-Cookie: SANITIZED_COOKIE; Secure; HttpOnly; path=/\r",
+    "Set-Cookie: SANITIZED_COOKIE; Max-Age=600; Secure; HttpOnly; path=/\r",
     "Strict-Transport-Security: max-age=63072000; includeSubdomains\r",
     "X-Frame-Options: DENY\r",
     "X-Content-Type-Options: nosniff\r",

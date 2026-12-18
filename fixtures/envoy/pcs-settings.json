@@ -1,5 +1,16 @@
 {
   "name": "pcs-settings",
   "status_code": 200,
-  "body": "{\"pcsOffering\":{\"PVOversubscription\":false,\"EnchargeOversubscription\":false,\"MPUAvoidance\":false},\"mainCircuitBreaker\":0.0,\"mainPanelBusbar\":0.0,\"mainPanelDERBreaker\":0.0,\"pvBreaker\":0.0,\"enchargeBreaker\":0.0,\"consumptionMeterLocation\":\"Between_Main_Load_Panel_and_Enpower\",\"override\":false,\"max_back_feed\":0.0}"
+  "headers": [
+    "HTTP/1.1 200 OK\r",
+    "Server: openresty/VERSION_REMOVED\r",
+    "Date: Mon, 01 Jan 2024 00:00:00 GMT\r",
+    "Content-Length: 623\r",
+    "Connection: keep-alive\r",
+    "Strict-Transport-Security: max-age=63072000; includeSubdomains\r",
+    "X-Frame-Options: DENY\r",
+    "X-Content-Type-Options: nosniff\r",
+    "\r"
+  ],
+  "body": "{\n    \"pcsOffering\": {\n        \"PVOversubscription\": false,\n        \"EnchargeOversubscription\": false,\n        \"EVSEMBTAvoidance\": false,\n        \"MPUAvoidance\": false,\n        \"BusbarPCS\": false\n    },\n    \"mainCircuitBreaker\": 0.0,\n    \"mainPanelBusbar\": 0.0,\n    \"mainPanelDERBreaker\": 0.0,\n    \"pvBreaker\": 0.0,\n    \"enchargeBreaker\": 0.0,\n    \"consumptionMeterLocation\": \"Between_Main_Load_Panel_and_Enpower\",\n    \"override\": false,\n    \"max_back_feed\": 0.0,\n    \"der3Breaker\": 0.0,\n    \"mp_debounce_timeout\": 10000.0,\n    \"der_debounce_timeout\": 10000.0,\n    \"offset_debounce_ms\": 5000.0,\n    \"relay_action\": \"open\"\n}\n"
 }

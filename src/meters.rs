@@ -115,14 +115,23 @@ impl Meters {
     ///
     /// # Returns
     ///
-    /// The meter's [`Reading`], with one channel per phase.
+    /// The meter's [`Reading`], with one channel per phase. Firmware D8
+    /// sends it as a list of one; earlier firmware sends it bare.
     ///
     /// # Errors
     ///
-    /// As [`Meters::list`].
+    /// As [`Meters::list`], and [`Error::Decode`] for an empty list.
     #[inline]
     pub async fn reading(&self, eid: MeterEid) -> Result<Reading> {
-        self.get_eid("/ivp/meters/readings", eid).await
+        match self.get_eid("/ivp/meters/readings", eid).await? {
+            WireReading::One(reading) => Ok(*reading),
+            WireReading::Many(readings) => {
+                readings.into_iter().next().ok_or_else(|| Error::Decode {
+                    path: format!("/ivp/meters/readings/{eid}"),
+                    source: "the gateway sent no reading".into(),
+                })
+            }
+        }
     }
 
     /// Read every meter's current transformer (CT) settings
@@ -172,6 +181,8 @@ impl Meters {
 
     /// Read whether a meter's current transformer (CT) is reversed
     /// (`GET /ivp/meters/ctreversal/{eid}`).
+    ///
+    /// Firmware D8.3.5528 answers 404.
     ///
     /// # Arguments
     ///
@@ -276,6 +287,8 @@ impl Meters {
     }
 
     /// Read whether live data is being streamed (`GET /ivp/livedata/stream`).
+    ///
+    /// Firmware D8.3.5528 answers 405; read [`Meters::live_status`] there.
     ///
     /// # Returns
     ///
@@ -445,14 +458,25 @@ pub struct Reading {
     pub channels: Vec<ReadingChannel>,
 }
 
+/// A single meter's reading as sent: bare, or as a list of one.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum WireReading {
+    /// A list, as firmware D8 sends.
+    Many(Vec<Reading>),
+    /// A bare reading.
+    One(Box<Reading>),
+}
+
 /// One channel (phase) of a [`Reading`].
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct ReadingChannel {
     /// Channel id.
     pub eid: Option<u64>,
-    /// When the channel was read, in seconds since the epoch.
-    pub timestamp: Option<u64>,
+    /// When the channel was read, in seconds since the epoch; firmware D8
+    /// sends a float.
+    pub timestamp: Option<f64>,
     /// Values on this channel.
     #[serde(flatten)]
     pub values: ReadingValues,
@@ -1040,6 +1064,28 @@ mod tests {
             })
             .collect();
         (outcomes, frames)
+    }
+
+    #[rstest]
+    #[case::object(json!({"eid": EID, "timestamp": 1_u8}))]
+    #[case::array_of_one(json!([{"eid": EID, "timestamp": 1_u8}]))]
+    #[tokio::test]
+    async fn reading_accepts_either_shape(#[case] body: serde_json::Value) {
+        let server = MockServer::start().await;
+        mount_get(
+            &server,
+            "/ivp/meters/readings/704643328",
+            ResponseTemplate::new(200).set_body_json(body),
+        )
+        .await;
+
+        let reading = test_envoy(&server)
+            .meters()
+            .reading(MeterEid::from(EID))
+            .await
+            .expect("reading decodes");
+
+        assert_eq!(reading.timestamp, Some(1));
     }
 
     #[tokio::test]

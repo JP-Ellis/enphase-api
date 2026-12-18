@@ -1,0 +1,7 @@
+[files]
+# Captured gateway responses and their snapshots are data, not prose.
+extend-exclude = ["fixtures/", "src/snapshots/"]
+
+[default.extend-words]
+# The gateway's part-number element in /info.
+pn = "pn"
