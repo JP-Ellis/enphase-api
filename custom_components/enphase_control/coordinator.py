@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
 import logging
+from collections.abc import Mapping
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from enphase_control import (
@@ -73,6 +74,31 @@ class EnphaseCoordinator(DataUpdateCoordinator[Snapshot]):
         self.device = device
         self.entry = entry
         self.options = dict(entry.options)
+        self._field_errors: dict[str, str] = {}
+
+    def _log_field_errors(self, errors: Mapping[str, str]) -> None:
+        """
+        Log the fields that failed, and those that recovered, since the last poll.
+
+        A change in the failing fields or their messages logs a warning, and
+        an unchanged failure logs at debug.
+
+        Args:
+            errors:
+                The message of every failed field, by field name.
+        """
+        for name in sorted(self._field_errors.keys() - errors.keys()):
+            _LOGGER.info("Reading %s recovered", name)
+        if errors:
+            level = logging.DEBUG if errors == self._field_errors else logging.WARNING
+            _LOGGER.log(
+                level,
+                "Could not read %s",
+                "; ".join(
+                    f"{name}: {message}" for name, message in sorted(errors.items())
+                ),
+            )
+        self._field_errors = dict(errors)
 
     async def _async_update_data(self) -> Snapshot:
         try:
@@ -85,6 +111,7 @@ class EnphaseCoordinator(DataUpdateCoordinator[Snapshot]):
         except EnphaseError as error:
             raise UpdateFailed(str(error)) from error
 
+        self._log_field_errors(snapshot.errors)
         issue_id = installer_token_issue_id(self.entry.entry_id)
         if snapshot.permission_denied:
             ir.async_create_issue(

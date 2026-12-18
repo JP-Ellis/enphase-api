@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
@@ -20,6 +21,8 @@ from custom_components.enphase_control.const import (
     CONF_TOKEN,
     DOMAIN,
 )
+
+COORDINATOR_LOGGER = "custom_components.enphase_control.coordinator"
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -159,3 +162,30 @@ async def test_installer_token_issue(
         DOMAIN, f"installer_token_{entry.entry_id}"
     )
     assert (issue is not None) is issue_expected
+
+
+async def test_field_errors_logged_on_change(
+    hass: HomeAssistant,
+    mount_envoy: MountEnvoy,
+    fixture_jwt: str,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    server = mount_envoy(status={"/ivp/ss/dpel": 500})
+    with caplog.at_level(logging.DEBUG, logger=COORDINATOR_LOGGER):
+        entry = await _setup(hass, server, fixture_jwt)
+        coordinator = entry.runtime_data
+        await coordinator.async_refresh()
+        server.clear()
+        mount_envoy()
+        await coordinator.async_refresh()
+
+    assert [
+        (record.levelno, record.getMessage().split(":")[0])
+        for record in caplog.records
+        if record.name == COORDINATOR_LOGGER
+        and record.getMessage().startswith(("Could not read", "Reading"))
+    ] == [
+        (logging.WARNING, "Could not read export_limit"),
+        (logging.DEBUG, "Could not read export_limit"),
+        (logging.INFO, "Reading export_limit recovered"),
+    ]
