@@ -1,0 +1,16 @@
+{
+  "name": "firmware-state",
+  "status_code": 200,
+  "headers": [
+    "HTTP/1.1 200 OK\r",
+    "Server: openresty/VERSION_REMOVED\r",
+    "Date: Mon, 01 Jan 2024 00:00:00 GMT\r",
+    "Content-Length: 509\r",
+    "Connection: keep-alive\r",
+    "Strict-Transport-Security: max-age=63072000; includeSubdomains\r",
+    "X-Frame-Options: DENY\r",
+    "X-Content-Type-Options: nosniff\r",
+    "\r"
+  ],
+  "body": "{\"SiteSync\": {\"Current_Status\": 10, \"Current_Status_str\": \"No Update Running\", \"Last_Status\": 10, \"Last_Status_str\": \"No Update Running\", \"Type\": 0, \"Type_str\": \"None\", \"Estimated Time Left\": \"00::00::00\", \"Total Duration\": \"00::00::00\", \"Current essimg version\": \"500-00020-r01-v21.19.82\", \"Failure Reason\": \"None\", \"Zigbee Dongle\": 5, \"Zigbee Status_str\": \"No update\", \"Zigbee Firmware\": \"NOT PROVIDED\", \"auto_update_enable\": \"true\", \"auto_update_8_hrs_disable\": \"true\", \"Progress\": \"0.00\"}, \"updates\": []}\n"
+}
