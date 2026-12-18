@@ -183,24 +183,31 @@ impl PyAuth {
 
     /// The role the token grants.
     ///
+    /// A token file is read on a blocking-capable tokio thread, so the
+    /// calling event loop never waits on the file system.
+    ///
     /// # Returns
     ///
-    /// The `enphaseUser` claim, or `None` for Enlighten, whose role is only
-    /// known once a token is fetched.
+    /// An awaitable resolving to the `enphaseUser` claim, or to `None` for
+    /// Enlighten, whose role is only known once a token is fetched.
     ///
     /// # Errors
     ///
-    /// Raises the mapped exception when the token file cannot be read or
-    /// holds no token.
-    fn role(&self) -> PyResult<Option<String>> {
-        match &self.source {
-            Source::Enlighten(_) => Ok(None),
-            Source::Token(token) => Ok(Some(token.role().as_str().to_owned())),
-            Source::File(file) => {
-                let token = file.parse().map_err(to_py_err)?;
-                Ok(Some(token.role().as_str().to_owned()))
-            }
-        }
+    /// The awaitable raises the mapped exception when the token file cannot
+    /// be read or holds no token.
+    fn role<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let source = self.source.clone();
+        future_into_py(py, async move {
+            let token = match source {
+                Source::Enlighten(_) => return Ok(None),
+                Source::Token(token) => token,
+                Source::File(file) => tokio::task::spawn_blocking(move || file.parse())
+                    .await
+                    .map_err(|error| EnphaseError::new_err(error.to_string()))?
+                    .map_err(to_py_err)?,
+            };
+            Ok(Some(token.role().as_str().to_owned()))
+        })
     }
 }
 

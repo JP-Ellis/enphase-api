@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -17,6 +18,8 @@ from enphase_control import (
     EnphaseError,
     InvalidInputError,
 )
+
+from conftest import make_jwt
 
 if TYPE_CHECKING:
     from conftest import MountEnvoy
@@ -59,6 +62,61 @@ async def test_set_panels_sends_put_per_inverter(
     ]
     assert [request.path for request in puts] == [f"/ivp/mod/{INVERTER_EID}/mode/power"]
     assert [json.loads(request.get_data())["arr"] for request in puts] == [[1]]
+
+
+async def test_snapshot_marks_role_refused_fields(
+    mount_envoy: MountEnvoy,
+    fixture_jwt: str,
+) -> None:
+    server = mount_envoy(
+        status={"/ivp/mod": 401, "/ivp/ss/dpel": 401, "/installer/agf/index.json": 403},
+    )
+    controller = await Controller.connect(server.url_for(""), Auth.token(fixture_jwt))
+
+    snapshot = await controller.snapshot()
+
+    assert snapshot.permission_denied == ["panels", "export_limit", "grid_profile"]
+    assert set(snapshot.errors) == {"panels", "export_limit", "grid_profile"}
+    assert snapshot.pv_limit_percent == 100
+    assert (
+        snapshot.panels_on,
+        snapshot.export_limit_enabled,
+        snapshot.export_limit_w,
+        snapshot.grid_profile,
+        snapshot.grid_profiles,
+    ) == (None, None, None, None, None)
+
+
+def _token_auth(_tmp_path: Path, jwt: str) -> Auth:
+    return Auth.token(jwt)
+
+
+def _token_file_auth(tmp_path: Path, jwt: str) -> Auth:
+    path = tmp_path / "token.jwt"
+    path.write_text(f"{jwt}\n")
+    return Auth.token_file(str(path))
+
+
+def _enlighten_auth(_tmp_path: Path, _jwt: str) -> Auth:
+    return Auth.enlighten("user@example.com", "password", "121212121212")
+
+
+@pytest.mark.parametrize(
+    ("make_auth", "expected"),
+    [
+        pytest.param(_token_auth, "owner", id="token"),
+        pytest.param(_token_file_auth, "owner", id="token-file"),
+        pytest.param(_enlighten_auth, None, id="enlighten"),
+    ],
+)
+async def test_auth_role(
+    tmp_path: Path,
+    make_auth: Callable[[Path, str], Auth],
+    expected: str | None,
+) -> None:
+    auth = make_auth(tmp_path, make_jwt(role="owner"))
+
+    assert await auth.role() == expected
 
 
 async def _snapshot(controller: Controller) -> None:

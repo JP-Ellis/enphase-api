@@ -1,3 +1,4 @@
+from collections.abc import Awaitable
 from typing import final
 
 __all__ = [
@@ -32,19 +33,19 @@ class Auth:
     def token_file(path: str) -> Auth:
         """Read the token from `path` each time one is needed."""
 
-    def role(self) -> str | None:
-        """The token's `enphaseUser` claim, or `None` for Enlighten."""
+    def role(self) -> Awaitable[str | None]:
+        """Resolve the token's `enphaseUser` claim, or `None` for Enlighten."""
 
 @final
 class Controller:
     """The controls of one gateway."""
 
     @staticmethod
-    async def connect(
+    def connect(
         host: str,
         auth: Auth | None = None,
         token_path: str | None = None,
-    ) -> Controller:
+    ) -> Awaitable[Controller]:
         """
         Prepare a controller for the gateway at `host`.
 
@@ -52,22 +53,22 @@ class Controller:
         reached over HTTPS. No request is sent until a method is called.
         """
 
-    async def device_info(self) -> DeviceInfo:
+    def device_info(self) -> Awaitable[DeviceInfo]:
         """Read the gateway's identity."""
 
-    async def snapshot(self) -> Snapshot:
+    def snapshot(self) -> Awaitable[Snapshot]:
         """Read every control, keeping each field's failure."""
 
-    async def set_panels(self, on: bool) -> None:
+    def set_panels(self, on: bool) -> Awaitable[None]:
         """Turn the whole panel array on or off."""
 
-    async def set_export_limit(self, watts: float) -> None:
+    def set_export_limit(self, watts: float) -> Awaitable[None]:
         """Enable an export limit of `watts`."""
 
-    async def set_pv_limit(self, percent: int) -> None:
+    def set_pv_limit(self, percent: int) -> Awaitable[None]:
         """Enable a PV production limit of `percent` (0 to 100)."""
 
-    async def select_grid_profile(self, profile: str) -> None:
+    def select_grid_profile(self, profile: str) -> Awaitable[None]:
         """Select the grid profile with `profile_id` `profile`."""
 
 @final
