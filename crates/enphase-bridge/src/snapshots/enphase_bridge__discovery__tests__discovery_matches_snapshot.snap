@@ -1,0 +1,506 @@
+---
+source: crates/enphase-bridge/src/discovery.rs
+expression: view
+---
+[
+  [
+    "homeassistant/switch/enphase_121212121212/panels/config",
+    {
+      "availability": [
+        {
+          "topic": "enphase/availability"
+        },
+        {
+          "topic": "enphase/panels/availability"
+        }
+      ],
+      "availability_mode": "all",
+      "command_topic": "enphase/panels/set",
+      "device": {
+        "identifiers": [
+          "enphase_121212121212"
+        ],
+        "manufacturer": "Enphase",
+        "model": "IQ Gateway",
+        "model_id": "800-00654-r08",
+        "name": "Enphase Gateway",
+        "serial_number": "121212121212",
+        "sw_version": "D8.3.5528"
+      },
+      "name": "Panels",
+      "payload_off": "OFF",
+      "payload_on": "ON",
+      "state_topic": "enphase/panels",
+      "unique_id": "enphase_121212121212_panels"
+    }
+  ],
+  [
+    "homeassistant/switch/enphase_121212121212/export_limit_enabled/config",
+    {
+      "availability": [
+        {
+          "topic": "enphase/availability"
+        },
+        {
+          "topic": "enphase/export_limit_enabled/availability"
+        }
+      ],
+      "availability_mode": "all",
+      "command_topic": "enphase/export_limit_enabled/set",
+      "device": {
+        "identifiers": [
+          "enphase_121212121212"
+        ],
+        "manufacturer": "Enphase",
+        "model": "IQ Gateway",
+        "model_id": "800-00654-r08",
+        "name": "Enphase Gateway",
+        "serial_number": "121212121212",
+        "sw_version": "D8.3.5528"
+      },
+      "name": "Export limit enabled",
+      "payload_off": "OFF",
+      "payload_on": "ON",
+      "state_topic": "enphase/export_limit_enabled",
+      "unique_id": "enphase_121212121212_export_limit_enabled"
+    }
+  ],
+  [
+    "homeassistant/number/enphase_121212121212/export_limit/config",
+    {
+      "availability": [
+        {
+          "topic": "enphase/availability"
+        },
+        {
+          "topic": "enphase/export_limit/availability"
+        }
+      ],
+      "availability_mode": "all",
+      "command_topic": "enphase/export_limit/set",
+      "device": {
+        "identifiers": [
+          "enphase_121212121212"
+        ],
+        "manufacturer": "Enphase",
+        "model": "IQ Gateway",
+        "model_id": "800-00654-r08",
+        "name": "Enphase Gateway",
+        "serial_number": "121212121212",
+        "sw_version": "D8.3.5528"
+      },
+      "max": 5000.0,
+      "min": 0.0,
+      "mode": "box",
+      "name": "Export limit",
+      "state_topic": "enphase/export_limit",
+      "step": 1.0,
+      "unique_id": "enphase_121212121212_export_limit",
+      "unit_of_measurement": "W"
+    }
+  ],
+  [
+    "homeassistant/switch/enphase_121212121212/pv_limit_enabled/config",
+    {
+      "availability": [
+        {
+          "topic": "enphase/availability"
+        },
+        {
+          "topic": "enphase/pv_limit_enabled/availability"
+        }
+      ],
+      "availability_mode": "all",
+      "command_topic": "enphase/pv_limit_enabled/set",
+      "device": {
+        "identifiers": [
+          "enphase_121212121212"
+        ],
+        "manufacturer": "Enphase",
+        "model": "IQ Gateway",
+        "model_id": "800-00654-r08",
+        "name": "Enphase Gateway",
+        "serial_number": "121212121212",
+        "sw_version": "D8.3.5528"
+      },
+      "name": "PV limit enabled",
+      "payload_off": "OFF",
+      "payload_on": "ON",
+      "state_topic": "enphase/pv_limit_enabled",
+      "unique_id": "enphase_121212121212_pv_limit_enabled"
+    }
+  ],
+  [
+    "homeassistant/number/enphase_121212121212/pv_limit/config",
+    {
+      "availability": [
+        {
+          "topic": "enphase/availability"
+        },
+        {
+          "topic": "enphase/pv_limit/availability"
+        }
+      ],
+      "availability_mode": "all",
+      "command_topic": "enphase/pv_limit/set",
+      "device": {
+        "identifiers": [
+          "enphase_121212121212"
+        ],
+        "manufacturer": "Enphase",
+        "model": "IQ Gateway",
+        "model_id": "800-00654-r08",
+        "name": "Enphase Gateway",
+        "serial_number": "121212121212",
+        "sw_version": "D8.3.5528"
+      },
+      "max": 100.0,
+      "min": 0.0,
+      "mode": "box",
+      "name": "PV limit",
+      "state_topic": "enphase/pv_limit",
+      "step": 1.0,
+      "unique_id": "enphase_121212121212_pv_limit",
+      "unit_of_measurement": "%"
+    }
+  ],
+  [
+    "homeassistant/select/enphase_121212121212/grid_profile/config",
+    {
+      "availability": [
+        {
+          "topic": "enphase/availability"
+        },
+        {
+          "topic": "enphase/grid_profile/availability"
+        }
+      ],
+      "availability_mode": "all",
+      "command_topic": "enphase/grid_profile/set",
+      "device": {
+        "identifiers": [
+          "enphase_121212121212"
+        ],
+        "manufacturer": "Enphase",
+        "model": "IQ Gateway",
+        "model_id": "800-00654-r08",
+        "name": "Enphase Gateway",
+        "serial_number": "121212121212",
+        "sw_version": "D8.3.5528"
+      },
+      "name": "Grid profile",
+      "options": [
+        "AUS_A:1.2",
+        "AUS_B:1.2"
+      ],
+      "state_topic": "enphase/grid_profile",
+      "unique_id": "enphase_121212121212_grid_profile"
+    }
+  ],
+  [
+    "homeassistant/sensor/enphase_121212121212/production_power/config",
+    {
+      "availability": [
+        {
+          "topic": "enphase/availability"
+        },
+        {
+          "topic": "enphase/production_power/availability"
+        }
+      ],
+      "availability_mode": "all",
+      "device": {
+        "identifiers": [
+          "enphase_121212121212"
+        ],
+        "manufacturer": "Enphase",
+        "model": "IQ Gateway",
+        "model_id": "800-00654-r08",
+        "name": "Enphase Gateway",
+        "serial_number": "121212121212",
+        "sw_version": "D8.3.5528"
+      },
+      "device_class": "power",
+      "name": "Production power",
+      "state_class": "measurement",
+      "state_topic": "enphase/production_power",
+      "unique_id": "enphase_121212121212_production_power",
+      "unit_of_measurement": "W"
+    }
+  ],
+  [
+    "homeassistant/sensor/enphase_121212121212/consumption_power/config",
+    {
+      "availability": [
+        {
+          "topic": "enphase/availability"
+        },
+        {
+          "topic": "enphase/consumption_power/availability"
+        }
+      ],
+      "availability_mode": "all",
+      "device": {
+        "identifiers": [
+          "enphase_121212121212"
+        ],
+        "manufacturer": "Enphase",
+        "model": "IQ Gateway",
+        "model_id": "800-00654-r08",
+        "name": "Enphase Gateway",
+        "serial_number": "121212121212",
+        "sw_version": "D8.3.5528"
+      },
+      "device_class": "power",
+      "name": "Consumption power",
+      "state_class": "measurement",
+      "state_topic": "enphase/consumption_power",
+      "unique_id": "enphase_121212121212_consumption_power",
+      "unit_of_measurement": "W"
+    }
+  ],
+  [
+    "homeassistant/sensor/enphase_121212121212/grid_power/config",
+    {
+      "availability": [
+        {
+          "topic": "enphase/availability"
+        },
+        {
+          "topic": "enphase/grid_power/availability"
+        }
+      ],
+      "availability_mode": "all",
+      "device": {
+        "identifiers": [
+          "enphase_121212121212"
+        ],
+        "manufacturer": "Enphase",
+        "model": "IQ Gateway",
+        "model_id": "800-00654-r08",
+        "name": "Enphase Gateway",
+        "serial_number": "121212121212",
+        "sw_version": "D8.3.5528"
+      },
+      "device_class": "power",
+      "name": "Grid power",
+      "state_class": "measurement",
+      "state_topic": "enphase/grid_power",
+      "unique_id": "enphase_121212121212_grid_power",
+      "unit_of_measurement": "W"
+    }
+  ],
+  [
+    "homeassistant/sensor/enphase_121212121212/production_energy/config",
+    {
+      "availability": [
+        {
+          "topic": "enphase/availability"
+        },
+        {
+          "topic": "enphase/production_energy/availability"
+        }
+      ],
+      "availability_mode": "all",
+      "device": {
+        "identifiers": [
+          "enphase_121212121212"
+        ],
+        "manufacturer": "Enphase",
+        "model": "IQ Gateway",
+        "model_id": "800-00654-r08",
+        "name": "Enphase Gateway",
+        "serial_number": "121212121212",
+        "sw_version": "D8.3.5528"
+      },
+      "device_class": "energy",
+      "name": "Production energy",
+      "state_class": "total_increasing",
+      "state_topic": "enphase/production_energy",
+      "unique_id": "enphase_121212121212_production_energy",
+      "unit_of_measurement": "Wh"
+    }
+  ],
+  [
+    "homeassistant/sensor/enphase_121212121212/consumption_energy/config",
+    {
+      "availability": [
+        {
+          "topic": "enphase/availability"
+        },
+        {
+          "topic": "enphase/consumption_energy/availability"
+        }
+      ],
+      "availability_mode": "all",
+      "device": {
+        "identifiers": [
+          "enphase_121212121212"
+        ],
+        "manufacturer": "Enphase",
+        "model": "IQ Gateway",
+        "model_id": "800-00654-r08",
+        "name": "Enphase Gateway",
+        "serial_number": "121212121212",
+        "sw_version": "D8.3.5528"
+      },
+      "device_class": "energy",
+      "name": "Consumption energy",
+      "state_class": "total_increasing",
+      "state_topic": "enphase/consumption_energy",
+      "unique_id": "enphase_121212121212_consumption_energy",
+      "unit_of_measurement": "Wh"
+    }
+  ],
+  [
+    "homeassistant/sensor/enphase_121212121212/grid_import_energy/config",
+    {
+      "availability": [
+        {
+          "topic": "enphase/availability"
+        },
+        {
+          "topic": "enphase/grid_import_energy/availability"
+        }
+      ],
+      "availability_mode": "all",
+      "device": {
+        "identifiers": [
+          "enphase_121212121212"
+        ],
+        "manufacturer": "Enphase",
+        "model": "IQ Gateway",
+        "model_id": "800-00654-r08",
+        "name": "Enphase Gateway",
+        "serial_number": "121212121212",
+        "sw_version": "D8.3.5528"
+      },
+      "device_class": "energy",
+      "name": "Grid import energy",
+      "state_class": "total_increasing",
+      "state_topic": "enphase/grid_import_energy",
+      "unique_id": "enphase_121212121212_grid_import_energy",
+      "unit_of_measurement": "Wh"
+    }
+  ],
+  [
+    "homeassistant/sensor/enphase_121212121212/grid_export_energy/config",
+    {
+      "availability": [
+        {
+          "topic": "enphase/availability"
+        },
+        {
+          "topic": "enphase/grid_export_energy/availability"
+        }
+      ],
+      "availability_mode": "all",
+      "device": {
+        "identifiers": [
+          "enphase_121212121212"
+        ],
+        "manufacturer": "Enphase",
+        "model": "IQ Gateway",
+        "model_id": "800-00654-r08",
+        "name": "Enphase Gateway",
+        "serial_number": "121212121212",
+        "sw_version": "D8.3.5528"
+      },
+      "device_class": "energy",
+      "name": "Grid export energy",
+      "state_class": "total_increasing",
+      "state_topic": "enphase/grid_export_energy",
+      "unique_id": "enphase_121212121212_grid_export_energy",
+      "unit_of_measurement": "Wh"
+    }
+  ],
+  [
+    "homeassistant/binary_sensor/enphase_121212121212/reachability/config",
+    {
+      "availability": [
+        {
+          "topic": "enphase/availability"
+        }
+      ],
+      "availability_mode": "all",
+      "device": {
+        "identifiers": [
+          "enphase_121212121212"
+        ],
+        "manufacturer": "Enphase",
+        "model": "IQ Gateway",
+        "model_id": "800-00654-r08",
+        "name": "Enphase Gateway",
+        "serial_number": "121212121212",
+        "sw_version": "D8.3.5528"
+      },
+      "device_class": "connectivity",
+      "entity_category": "diagnostic",
+      "name": "Reachability",
+      "payload_off": "OFF",
+      "payload_on": "ON",
+      "state_topic": "enphase/reachability",
+      "unique_id": "enphase_121212121212_reachability"
+    }
+  ],
+  [
+    "homeassistant/switch/enphase_121212121212/inverter_482212345678_power/config",
+    {
+      "availability": [
+        {
+          "topic": "enphase/availability"
+        },
+        {
+          "topic": "enphase/inverter/482212345678/power/availability"
+        }
+      ],
+      "availability_mode": "all",
+      "command_topic": "enphase/inverter/482212345678/power/set",
+      "device": {
+        "identifiers": [
+          "enphase_inverter_482212345678"
+        ],
+        "manufacturer": "Enphase",
+        "model": "Microinverter",
+        "name": "Microinverter 482212345678",
+        "serial_number": "482212345678",
+        "via_device": "enphase_121212121212"
+      },
+      "name": "Power",
+      "payload_off": "OFF",
+      "payload_on": "ON",
+      "state_topic": "enphase/inverter/482212345678/power",
+      "unique_id": "enphase_121212121212_inverter_482212345678_power"
+    }
+  ],
+  [
+    "homeassistant/sensor/enphase_121212121212/inverter_482212345678_output/config",
+    {
+      "availability": [
+        {
+          "topic": "enphase/availability"
+        },
+        {
+          "topic": "enphase/inverter/482212345678/output/availability"
+        }
+      ],
+      "availability_mode": "all",
+      "device": {
+        "identifiers": [
+          "enphase_inverter_482212345678"
+        ],
+        "manufacturer": "Enphase",
+        "model": "Microinverter",
+        "name": "Microinverter 482212345678",
+        "serial_number": "482212345678",
+        "via_device": "enphase_121212121212"
+      },
+      "device_class": "power",
+      "name": "Output",
+      "state_class": "measurement",
+      "state_topic": "enphase/inverter/482212345678/output",
+      "unique_id": "enphase_121212121212_inverter_482212345678_output",
+      "unit_of_measurement": "W"
+    }
+  ]
+]
