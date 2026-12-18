@@ -67,15 +67,15 @@ impl Controls {
     ///
     /// # Returns
     ///
-    /// The four fields with their own outcomes. When some field succeeded the
-    /// token is valid, so a field refused for credentials reports
+    /// The four fields with their own outcomes. Unless every field was refused
+    /// for credentials, a field refused for credentials reports
     /// [`ErrorKind::Permission`].
     ///
     /// # Errors
     ///
     /// Returns [`SnapshotError::Unreachable`] when every field failed to
-    /// connect, and [`SnapshotError::Authentication`] when no field succeeded
-    /// and at least one was refused for credentials.
+    /// connect, and [`SnapshotError::Authentication`] when every field was
+    /// refused for credentials.
     #[inline]
     pub async fn snapshot(&self) -> Result<Snapshot, SnapshotError> {
         let (panels_on, export_limit, pv_limit_percent, grid_profiles) = tokio::join!(
@@ -107,15 +107,14 @@ impl Controls {
             if errors.iter().all(|e| e.kind == ErrorKind::Connection) {
                 return Err(SnapshotError::Unreachable(first.message.clone()));
             }
-            if let Some(auth) = errors.iter().find(|e| e.kind == ErrorKind::Authentication) {
-                return Err(SnapshotError::Authentication(auth.message.clone()));
+            if errors.iter().all(|e| e.kind == ErrorKind::Authentication) {
+                return Err(SnapshotError::Authentication(first.message.clone()));
             }
-        } else {
-            to_permission(&mut snapshot.panels_on);
-            to_permission(&mut snapshot.export_limit);
-            to_permission(&mut snapshot.pv_limit_percent);
-            to_permission(&mut snapshot.grid_profiles);
         }
+        to_permission(&mut snapshot.panels_on);
+        to_permission(&mut snapshot.export_limit);
+        to_permission(&mut snapshot.pv_limit_percent);
+        to_permission(&mut snapshot.grid_profiles);
         Ok(snapshot)
     }
 }
@@ -125,6 +124,7 @@ impl Controls {
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
+    use rstest::rstest;
     use wiremock::{MockServer, ResponseTemplate};
 
     use crate::error::ErrorKind;
@@ -140,28 +140,57 @@ mod tests {
         outcome.as_ref().err().map(|error| error.kind)
     }
 
+    /// An empty inverter list, so reading the panels needs no further request.
+    fn no_inverters() -> ResponseTemplate {
+        ResponseTemplate::new(200).set_body_json(serde_json::json!({"devlist": []}))
+    }
+
+    fn status(code: u16) -> ResponseTemplate {
+        ResponseTemplate::new(code)
+    }
+
+    const PERMISSION: Option<ErrorKind> = Some(ErrorKind::Permission);
+
+    /// `responses` answer the panels, export limit, PV limit and grid profile
+    /// reads; `expected` is each field's error kind, in the same order.
+    #[rstest]
+    #[case::owner_token(
+        [status(401), status(401), fixture_response("pvlimit"), status(403)],
+        [PERMISSION, PERMISSION, None, PERMISSION]
+    )]
+    #[case::owner_token_with_pv_failure(
+        [status(401), status(401), status(500), status(403)],
+        [PERMISSION, PERMISSION, Some(ErrorKind::Other), PERMISSION]
+    )]
+    #[case::all_forbidden([status(403), status(403), status(403), status(403)], [PERMISSION; 4])]
+    #[case::one_field_fails(
+        [no_inverters(), status(500), fixture_response("pvlimit"), fixture_response("agf-index")],
+        [None, Some(ErrorKind::Other), None, None]
+    )]
     #[tokio::test]
-    async fn snapshot_owner_token_marks_permission_fields() {
+    async fn snapshot_keeps_each_field_outcome(
+        #[case] responses: [ResponseTemplate; 4],
+        #[case] expected: [Option<ErrorKind>; 4],
+    ) {
         let server = MockServer::start().await;
-        mount_get(&server, MOD, ResponseTemplate::new(401)).await;
-        mount_get(&server, DPEL, ResponseTemplate::new(401)).await;
-        mount_get(&server, AGF, ResponseTemplate::new(403)).await;
-        mount_get(&server, PV, fixture_response("pvlimit")).await;
+        for (route, response) in [MOD, DPEL, PV, AGF].into_iter().zip(responses) {
+            mount_get(&server, route, response).await;
+        }
 
         let snapshot = controls_for(&server)
             .snapshot()
             .await
-            .expect("one field succeeded");
+            .expect("not every field was refused for credentials");
 
         assert_eq!(
             [
                 kind(&snapshot.panels_on),
                 kind(&snapshot.export_limit),
-                kind(&snapshot.grid_profiles)
+                kind(&snapshot.pv_limit_percent),
+                kind(&snapshot.grid_profiles),
             ],
-            [Some(ErrorKind::Permission); 3]
+            expected
         );
-        assert_eq!(kind(&snapshot.pv_limit_percent), None);
     }
 
     #[tokio::test]
@@ -187,29 +216,5 @@ mod tests {
             matches!(result, Err(SnapshotError::Unreachable(_))),
             "unexpected result: {result:?}"
         );
-    }
-
-    #[tokio::test]
-    async fn snapshot_partial_failure_keeps_other_fields() {
-        let server = MockServer::start().await;
-        mount_get(
-            &server,
-            MOD,
-            ResponseTemplate::new(200).set_body_json(serde_json::json!({"devlist": []})),
-        )
-        .await;
-        mount_get(&server, DPEL, ResponseTemplate::new(500)).await;
-        mount_get(&server, PV, fixture_response("pvlimit")).await;
-        mount_get(&server, AGF, fixture_response("agf-index")).await;
-
-        let snapshot = controls_for(&server)
-            .snapshot()
-            .await
-            .expect("most fields succeeded");
-
-        assert_eq!(kind(&snapshot.export_limit), Some(ErrorKind::Other));
-        assert_eq!(kind(&snapshot.panels_on), None);
-        assert_eq!(kind(&snapshot.pv_limit_percent), None);
-        assert_eq!(kind(&snapshot.grid_profiles), None);
     }
 }
