@@ -1,6 +1,7 @@
 //! Classification of [`enphase_api::Error`] into the kinds Python callers see.
 
 use enphase_api::Error;
+use enphase_api::auth::AuthError;
 
 /// The HTTP status code for a refused role.
 const FORBIDDEN: u16 = 403;
@@ -65,7 +66,9 @@ impl From<&Error> for FieldError {
 ///
 /// [`ErrorKind::Permission`] for HTTP 403. [`ErrorKind::Authentication`] for
 /// the other credential failures, including HTTP 401.
-/// [`ErrorKind::Connection`] for a transport failure, [`ErrorKind::InvalidInput`]
+/// [`ErrorKind::Connection`] for a transport failure and for an Enlighten
+/// login or token request answered with a server error, since new credentials
+/// cannot help during a cloud outage. [`ErrorKind::InvalidInput`]
 /// for bad caller input and [`ErrorKind::Rejected`] for a refusal in the
 /// response body. Everything else is [`ErrorKind::Other`].
 #[expect(
@@ -75,7 +78,7 @@ impl From<&Error> for FieldError {
 #[inline]
 #[must_use]
 pub fn classify(error: &Error) -> ErrorKind {
-    if matches!(error, Error::Transport(_)) {
+    if matches!(error, Error::Transport(_)) || is_enlighten_outage(error) {
         ErrorKind::Connection
     } else if matches!(error, Error::InvalidInput(_)) {
         ErrorKind::InvalidInput
@@ -93,6 +96,25 @@ pub fn classify(error: &Error) -> ErrorKind {
     }
 }
 
+/// Whether Enlighten answered a login or token request with a server error.
+///
+/// # Arguments
+///
+/// * `error` - The error to inspect.
+///
+/// # Returns
+///
+/// True for an [`AuthError::LoginRejected`] or
+/// [`AuthError::TokenRequestRejected`] carrying a 5xx status.
+fn is_enlighten_outage(error: &Error) -> bool {
+    matches!(
+        error,
+        Error::Auth(
+            AuthError::LoginRejected { status } | AuthError::TokenRequestRejected { status },
+        ) if status.is_server_error()
+    )
+}
+
 // MARK: Tests
 
 #[cfg(test)]
@@ -101,6 +123,8 @@ mod tests {
     use std::time::SystemTime;
 
     use enphase_api::Error;
+    use enphase_api::auth::AuthError;
+    use enphase_api::reqwest::StatusCode;
     use pretty_assertions::assert_eq;
     use rstest::rstest;
     use wiremock::{MockServer, ResponseTemplate};
@@ -138,6 +162,18 @@ mod tests {
         ErrorKind::Authentication
     )]
     #[case::invalid_token(Error::InvalidToken("x".to_owned()), ErrorKind::Authentication)]
+    #[case::token_request_server_error(
+        Error::Auth(AuthError::TokenRequestRejected { status: StatusCode::SERVICE_UNAVAILABLE }),
+        ErrorKind::Connection
+    )]
+    #[case::login_server_error(
+        Error::Auth(AuthError::LoginRejected { status: StatusCode::BAD_GATEWAY }),
+        ErrorKind::Connection
+    )]
+    #[case::login_unauthorized(
+        Error::Auth(AuthError::LoginRejected { status: StatusCode::UNAUTHORIZED }),
+        ErrorKind::Authentication
+    )]
     fn classify_maps_errors(#[case] error: Error, #[case] expected: ErrorKind) {
         assert_eq!(classify(&error), expected);
     }
