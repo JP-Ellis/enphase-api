@@ -90,6 +90,17 @@ run_script() {
   [ "$(git rev-parse 'enphase-bridge/v0.1.0^{commit}')" = "$release" ]
 }
 
+@test "ignores a later manifest commit that keeps the version" {
+  changelog crates/enphase-bridge 0.1.0
+  release=$(commit "chore(enphase-bridge): release v0.1.0")
+  manifest crates/enphase-bridge enphase-bridge 0.1.0 '[dependencies]'
+  commit "chore(deps): touch the bridge manifest"
+
+  run_script
+  [ "$status" -eq 0 ]
+  [ "$(git rev-parse 'enphase-bridge/v0.1.0^{commit}')" = "$release" ]
+}
+
 @test "skips a published crate version" {
   manifest . enphase-api 1.1.0 '[workspace]
 members = ["crates/enphase-bridge"]'
