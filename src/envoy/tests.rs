@@ -632,6 +632,20 @@ async fn failed_refresh_backs_off() {
 }
 
 #[tokio::test]
+async fn short_replacement_backs_off() {
+    let server = MockServer::start().await;
+    mount_get(&server, "/x", ResponseTemplate::new(200)).await;
+    let provider = CountingProvider::new(&[token(Duration::from_secs(60), "short")]);
+    let envoy = test_envoy_with(&server, provider.clone()).await;
+
+    for _ in 0..3_u8 {
+        envoy.get_text("/x").await.expect("request succeeds");
+    }
+
+    assert_eq!(provider.fetches.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
 async fn forced_renewal_ignores_back_off() {
     let server = MockServer::start().await;
     let short = token(Duration::from_secs(60), "short");
