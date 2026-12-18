@@ -5,7 +5,7 @@
 changelog_update = true
 
 # Release/publish
-git_release_enable  = true
+git_release_enable  = false
 publish             = true
 publish_allow_dirty = false
 
