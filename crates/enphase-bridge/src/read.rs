@@ -79,9 +79,9 @@ pub const ALL_SOURCES: &[Source] = &[
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ReadError {
-    /// No response: counts toward reachability and the entity's failure threshold.
+    /// No response: counts toward the entity's failure threshold.
     Unreachable(String),
-    /// Credentials refused: entity offline now, reachability untouched.
+    /// Credentials refused: entity offline now.
     Denied(String),
     /// The gateway lacks the hardware: entity offline, value unknown.
     Unsupported,
@@ -99,6 +99,10 @@ pub struct Readings {
     pub values: BTreeMap<EntityKey, Reading>,
     /// Every available grid profile, when the profile list was read.
     pub grid_profiles: Option<Vec<String>>,
+    /// Whether the gateway answered: `None` when no request reached the
+    /// network, `Some(false)` when every request got no response, and
+    /// `Some(true)` when at least one got an HTTP response.
+    pub responded: Option<bool>,
 }
 
 /// Read the gateway's identity.
@@ -208,7 +212,8 @@ fn is_denied_status(error: &enphase_api::Error) -> bool {
 ///
 /// # Returns
 ///
-/// A reading for every entity of every requested source.
+/// A reading for every entity of every requested source, and whether the
+/// gateway responded to any request.
 #[inline]
 pub async fn read(gateway: &Gateway, sources: &[Source]) -> Readings {
     let wants = |source: Source| sources.contains(&source);
@@ -232,6 +237,7 @@ pub async fn read(gateway: &Gateway, sources: &[Source]) -> Readings {
         parts.0, parts.1, parts.2, parts.3, parts.4, parts.5, parts.6,
     ] {
         readings.values.extend(part.values);
+        readings.note(part.responded);
         if part.grid_profiles.is_some() {
             readings.grid_profiles = part.grid_profiles;
         }
@@ -261,6 +267,37 @@ pub fn classify(error: &enphase_api::Error) -> ReadError {
     ReadError::Failed(error.to_string())
 }
 
+/// Whether a failed call got a response from the gateway.
+///
+/// # Arguments
+///
+/// * `error` - Error from a gateway call.
+///
+/// # Returns
+///
+/// `Some(true)` for an HTTP response (any status, or a body that failed to
+/// decode), `Some(false)` for a request that got no response, and `None` when
+/// the call failed before any request, such as a token-provider error.
+#[expect(
+    clippy::rest_pattern_accessible_field,
+    reason = "conflicts with unneeded_field_pattern"
+)]
+#[expect(
+    clippy::wildcard_enum_match_arm,
+    reason = "the core error is non-exhaustive; the rest make no request"
+)]
+fn responded(error: &enphase_api::Error) -> Option<bool> {
+    match *error {
+        enphase_api::Error::Status { .. }
+        | enphase_api::Error::Decode { .. }
+        | enphase_api::Error::Rejected { .. } => Some(true),
+        enphase_api::Error::Transport(_) => {
+            Some(!matches!(classify(error), ReadError::Unreachable(_)))
+        }
+        _ => None,
+    }
+}
+
 // MARK: Formatting
 
 /// Format a number with up to three decimals and no trailing zeros.
@@ -272,7 +309,7 @@ pub fn classify(error: &enphase_api::Error) -> ReadError {
 /// # Returns
 ///
 /// The payload, or `None` when `number` is not finite.
-fn number(number: f64) -> Option<String> {
+pub(crate) fn number(number: f64) -> Option<String> {
     if !number.is_finite() {
         return None;
     }
@@ -315,6 +352,38 @@ async fn gated(wanted: bool, read: impl Future<Output = Readings>) -> Readings {
 }
 
 impl Readings {
+    /// Fold one call's outcome into [`Readings::responded`].
+    ///
+    /// # Arguments
+    ///
+    /// * `responded` - Whether the call got a response, or `None` when it made
+    ///   no request.
+    fn note(&mut self, responded: Option<bool>) {
+        self.responded = match (self.responded, responded) {
+            (None, outcome) | (outcome, None) => outcome,
+            (Some(before), Some(now)) => Some(before || now),
+        };
+    }
+
+    /// Record a call that the gateway answered successfully.
+    fn answered(&mut self) {
+        self.note(Some(true));
+    }
+
+    /// Record a failed call and classify its error.
+    ///
+    /// # Arguments
+    ///
+    /// * `error` - The core error.
+    ///
+    /// # Returns
+    ///
+    /// The classified error.
+    fn call_failed(&mut self, error: &enphase_api::Error) -> ReadError {
+        self.note(responded(error));
+        classify(error)
+    }
+
     /// Record the reading for a site entity.
     ///
     /// # Arguments
@@ -325,14 +394,14 @@ impl Readings {
         self.values.insert(EntityKey::Site(key), reading);
     }
 
-    /// Record `error` for every site entity in `keys`.
+    /// Record the failed call and its error for every site entity in `keys`.
     ///
     /// # Arguments
     ///
     /// * `keys` - The entities whose call failed.
     /// * `error` - The core error.
     fn site_failed(&mut self, keys: &[SiteKey], error: &enphase_api::Error) {
-        let classified = classify(error);
+        let classified = self.call_failed(error);
         for &key in keys {
             self.site(key, Err(classified.clone()));
         }
@@ -369,6 +438,7 @@ async fn read_export_limit(envoy: &Envoy) -> Readings {
     let mut out = Readings::default();
     match envoy.limits().export_limit().await {
         Ok(limit) => {
+            out.answered();
             let enforced = limit.is_enabled() && limit.mode() == LimitMode::Export;
             out.site(SiteKey::ExportLimitEnabled, Ok(Some(on_off(enforced))));
             out.site(SiteKey::ExportLimit, Ok(limit.limit_w().and_then(number)));
@@ -391,6 +461,7 @@ async fn read_pv_limit(envoy: &Envoy) -> Readings {
     let mut out = Readings::default();
     match envoy.limits().pv_limit().await {
         Ok(limit) => {
+            out.answered();
             out.site(
                 SiteKey::PvLimitEnabled,
                 Ok(Some(on_off(limit.is_enabled()))),
@@ -415,6 +486,7 @@ async fn read_grid_profile(envoy: &Envoy) -> Readings {
     let mut out = Readings::default();
     match envoy.grid_profile().list().await {
         Ok(index) => {
+            out.answered();
             out.site(SiteKey::GridProfile, Ok(index.selected_profile_id));
             out.grid_profiles = Some(
                 index
@@ -431,6 +503,9 @@ async fn read_grid_profile(envoy: &Envoy) -> Readings {
 
 /// Read every microinverter's power state.
 ///
+/// After the first request that gets no response, the remaining inverters
+/// take the same error without a request of their own.
+///
 /// # Arguments
 ///
 /// * `gateway` - The enumerated gateway.
@@ -442,9 +517,15 @@ async fn read_inverter_power(gateway: &Gateway) -> Readings {
     let mut out = Readings::default();
     let mut all_on = true;
     let mut first_error = gateway.inverter_list_denied.clone();
+    let mut unreachable: Option<ReadError> = None;
     for inverter in &gateway.inverters {
+        if let Some(ref error) = unreachable {
+            out.inverter(inverter.serial(), InverterKey::Power, Err(error.clone()));
+            continue;
+        }
         match gateway.envoy.inverters().power(inverter.eid()).await {
             Ok(state) => {
+                out.answered();
                 all_on &= state == PowerState::On;
                 out.inverter(
                     inverter.serial(),
@@ -453,7 +534,10 @@ async fn read_inverter_power(gateway: &Gateway) -> Readings {
                 );
             }
             Err(error) => {
-                let classified = classify(&error);
+                let classified = out.call_failed(&error);
+                if matches!(classified, ReadError::Unreachable(_)) {
+                    unreachable = Some(classified.clone());
+                }
                 first_error.get_or_insert_with(|| classified.clone());
                 out.inverter(inverter.serial(), InverterKey::Power, Err(classified));
             }
@@ -479,7 +563,10 @@ async fn read_inverter_power(gateway: &Gateway) -> Readings {
 async fn read_production(envoy: &Envoy) -> Readings {
     let mut out = Readings::default();
     let report = match envoy.telemetry().production().await {
-        Ok(report) => report,
+        Ok(report) => {
+            out.answered();
+            report
+        }
         Err(error) => {
             out.site_failed(
                 &[
@@ -557,6 +644,7 @@ async fn read_inverter_output(gateway: &Gateway) -> Readings {
     let mut out = Readings::default();
     match gateway.envoy.telemetry().inverter_output().await {
         Ok(reported) => {
+            out.answered();
             for inverter in &gateway.inverters {
                 let reading = reported
                     .iter()
@@ -569,7 +657,7 @@ async fn read_inverter_output(gateway: &Gateway) -> Readings {
             }
         }
         Err(error) => {
-            let classified = classify(&error);
+            let classified = out.call_failed(&error);
             for inverter in &gateway.inverters {
                 out.inverter(
                     inverter.serial(),
@@ -601,23 +689,26 @@ async fn read_grid_meter(gateway: &Gateway) -> Readings {
         return out;
     };
     match gateway.envoy.meters().readings().await {
-        Ok(readings) => match readings.iter().find(|entry| entry.eid == Some(net_meter)) {
-            Some(entry) => {
-                out.site(
-                    SiteKey::GridImportEnergy,
-                    Ok(entry.values.act_energy_dlvd.and_then(number)),
-                );
-                out.site(
-                    SiteKey::GridExportEnergy,
-                    Ok(entry.values.act_energy_rcvd.and_then(number)),
-                );
-            }
-            None => {
-                for key in keys {
-                    out.site(key, Err(ReadError::Failed("not reported".to_owned())));
+        Ok(readings) => {
+            out.answered();
+            match readings.iter().find(|entry| entry.eid == Some(net_meter)) {
+                Some(entry) => {
+                    out.site(
+                        SiteKey::GridImportEnergy,
+                        Ok(entry.values.act_energy_dlvd.and_then(number)),
+                    );
+                    out.site(
+                        SiteKey::GridExportEnergy,
+                        Ok(entry.values.act_energy_rcvd.and_then(number)),
+                    );
+                }
+                None => {
+                    for key in keys {
+                        out.site(key, Err(ReadError::Failed("not reported".to_owned())));
+                    }
                 }
             }
-        },
+        }
         Err(error) => out.site_failed(&keys, &error),
     }
     out
