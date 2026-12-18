@@ -1,0 +1,3 @@
+# Tests split fixtures on LF; keep them byte-identical on every platform.
+fixtures/** text eol=lf
+src/snapshots/** text eol=lf
