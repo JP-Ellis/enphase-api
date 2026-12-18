@@ -104,9 +104,53 @@ jobs:
             -c 'pip install --no-index --find-links /dist enphase-control \
               && python -c "import enphase_control; print(enphase_control.__version__)"'
 
+  versions:
+    name: Tag matches the package versions
+    if: startsWith(github.ref, 'refs/tags/ha-v')
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare the tag with the crate and manifest versions
+        env:
+          TAG: ${{ github.ref_name }}
+        shell: python
+        run: |
+          import json
+          import os
+          import sys
+          import tomllib
+
+          expected = os.environ["TAG"].removeprefix("ha-v")
+          with open("crates/enphase-py/Cargo.toml", "rb") as f:
+              crate = tomllib.load(f)["package"]["version"]
+          with open("custom_components/enphase_control/manifest.json") as f:
+              manifest = json.load(f)
+          found = {
+              "crates/enphase-py/Cargo.toml version": crate,
+              "manifest.json version": manifest["version"],
+              "manifest.json enphase-control pin": next(
+                  (
+                      r.removeprefix("enphase-control==")
+                      for r in manifest["requirements"]
+                      if r.startswith("enphase-control==")
+                  ),
+                  None,
+              ),
+          }
+          mismatched = {k: v for k, v in found.items() if v != expected}
+          for source, version in mismatched.items():
+              print(f"::error::{source} is {version}, the tag says {expected}")
+          sys.exit(1 if mismatched else 0)
+
   publish:
     name: Publish to PyPI
     needs:
+      - versions
       - wheels
       - sdist
       - smoke
