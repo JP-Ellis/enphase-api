@@ -218,7 +218,7 @@ The team will be monitoring pull requests. Do help us by keeping pull requests c
 
 ## Releases
 
-The library (`enphase-api`) and the MQTT bridge (`enphase-bridge`) release independently. Each push to `main` keeps one draft release PR per crate up to date, on the `release/enphase-api` and `release/enphase-bridge` branches. Each PR holds the version bump and the new changelog section.
+The library (`enphase-api`) and the MQTT bridge (`enphase-bridge`) release independently, except that each library release also releases the bridge with a patch bump. Each push to `main` keeps one draft release PR per crate up to date, on the `release/enphase-api` and `release/enphase-bridge` branches. Each PR holds the version bump and the new changelog section.
 
 To release, edit the PR's changelog if needed, mark it ready for review, and squash-merge it. A ready bridge PR first builds the binaries for every target. Once a release PR has commits from people, the bot stops regenerating it; close it to get a fresh one.
 

@@ -16,7 +16,7 @@ publish     = false
   dist = true
 
 [dependencies]
-enphase-api = { path = "../.." }
+enphase-api = { path = "../..", version = "1.0.0" }
 
 anyhow             = "1.0"
 clap               = { version = "4.5", features = ["derive", "env", "string"] }
