@@ -1,0 +1,63 @@
+---
+name: Publish crate
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Library release tag `v<version>`
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: Publish to crates.io
+    runs-on: ubuntu-latest
+    environment: crates-io
+    env:
+      NAME: enphase-api
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+
+      # A re-run after a later step failed must not fail on "already exists".
+      - name: Check whether this version is already published
+        id: published
+        run: |
+          version=${TAG#v}
+          if curl -fso /dev/null -A 'enphase-api release workflow' "https://crates.io/api/v1/crates/$NAME/$version"; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$NAME $version is already on crates.io; skipping."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install Rust
+        if: steps.published.outputs.exists == 'false'
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410  # v2.0.2
+        with:
+          cache: false
+
+      - name: Authenticate with crates.io
+        if: steps.published.outputs.exists == 'false' && vars.PUBLISH_DRY_RUN != 'true'
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9  # v1.0.6
+
+      # Set the repository variable PUBLISH_DRY_RUN=true on a fork to
+      # rehearse releases without publishing.
+      - name: Publish
+        if: steps.published.outputs.exists == 'false'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          DRY_RUN: ${{ vars.PUBLISH_DRY_RUN }}
+        run: |-
+          args=(-p "$NAME" --locked)
+          if [[ "$DRY_RUN" == true ]]; then args+=(--dry-run); fi
+          cargo publish "${args[@]}"
