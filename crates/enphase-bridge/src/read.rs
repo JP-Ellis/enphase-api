@@ -77,6 +77,7 @@ pub const ALL_SOURCES: &[Source] = &[
 
 /// Why an entity could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ReadError {
     /// No response: counts toward reachability and the entity's failure threshold.
     Unreachable(String),
@@ -113,6 +114,7 @@ pub struct Readings {
 /// # Errors
 ///
 /// Returns an error when `/info` cannot be read or has no serial.
+#[inline]
 pub async fn gateway_info(envoy: &Envoy) -> anyhow::Result<GatewayInfo> {
     let info = envoy.system().info().await?;
     let serial = info
@@ -130,7 +132,7 @@ pub async fn gateway_info(envoy: &Envoy) -> anyhow::Result<GatewayInfo> {
 /// List the microinverters and find the net-consumption meter.
 ///
 /// A 401 or 403 on the inverter list is logged and recorded in
-/// [`Gateway::inverter_list_denied`] with no inverters; a 401 or 403 on the
+/// `Gateway::inverter_list_denied` with no inverters; a 401 or 403 on the
 /// meter list is logged and leaves `net_meter` unset. Every other error
 /// propagates.
 ///
@@ -146,6 +148,7 @@ pub async fn gateway_info(envoy: &Envoy) -> anyhow::Result<GatewayInfo> {
 ///
 /// Returns an error when either list fails for any reason other than a 401 or
 /// 403 status, including token-provider failures.
+#[inline]
 pub async fn enumerate(envoy: Envoy) -> anyhow::Result<Gateway> {
     let (inverters, inverter_list_denied) = match envoy.inverters().list().await {
         Ok(inverters) => (inverters, None),
@@ -206,6 +209,7 @@ fn is_denied_status(error: &enphase_api::Error) -> bool {
 /// # Returns
 ///
 /// A reading for every entity of every requested source.
+#[inline]
 pub async fn read(gateway: &Gateway, sources: &[Source]) -> Readings {
     let wants = |source: Source| sources.contains(&source);
     let parts = tokio::join!(

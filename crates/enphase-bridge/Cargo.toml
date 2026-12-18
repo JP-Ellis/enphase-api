@@ -3,7 +3,7 @@
 [package]
 name        = "enphase-bridge"
 version     = "0.1.0"
-description = "Thin Enphase ↔ MQTT bridge exposing the Envoy's controls as Home Assistant entities"
+description = "Enphase ↔ MQTT bridge with optional Home Assistant discovery"
 edition     = "2024"
 authors     = ["JP-Ellis <josh@jpellis.me>"]
 categories  = ["command-line-utilities"]
@@ -16,7 +16,6 @@ publish     = false
 enphase-api = { path = "../.." }
 
 anyhow             = "1.0"
-async-trait        = "0.1"
 clap               = { version = "4.5", features = ["derive", "env", "string"] }
 reqwest            = { version = "0.13", default-features = false }
 rumqttc            = "0.25"
@@ -34,7 +33,6 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 
 [dev-dependencies]
 insta             = { version = "=1.49.0", features = ["json"] }
-mockall           = "=0.15.0"
 pretty_assertions = "=1.4.1"
 rstest            = "=0.29.1"
 wiremock          = "=0.6.5"

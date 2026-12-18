@@ -1,349 +1,677 @@
-//! The bridge's async run loop.
+//! The bridge's run loop.
 //!
-//! Two cooperating tasks run on the multi-threaded runtime: an **MQTT driver**,
-//! spawned with `tokio::spawn`, that drives `eventloop.poll()` continuously and
-//! forwards connection events and parsed commands over an `mpsc` channel, and a
-//! **device worker** that owns the [`EnphaseControls`] and the [`StateCache`],
-//! services the channel and a poll interval, and publishes. Because device I/O
-//! lives in a different task from `poll()`, a slow Envoy can no longer starve the
-//! MQTT keep-alive. A dropped broker triggers a backoff-and-reconnect inside the
-//! driver; an Envoy or endpoint error is folded into the cache's availability,
-//! never ending the loop.
+//! Two tasks share the work. The **driver**, spawned with `tokio::spawn`, polls
+//! the rumqttc event loop without pause and forwards what it sees to the worker
+//! over an unbounded channel, so it never waits on the worker. The **worker**
+//! owns the gateway and the entity store: it polls on an interval, applies
+//! commands one at a time and publishes. Gateway I/O happens only in the worker,
+//! so a slow gateway never stops the event loop being polled. The worker
+//! publishes nothing while the broker is disconnected, so rumqttc's bounded
+//! request queue cannot fill during an outage.
 
 use core::time::Duration;
 
-use async_trait::async_trait;
-use rumqttc::{AsyncClient, Event, LastWill, MqttOptions, Packet, QoS};
+use rumqttc::{AsyncClient, Event, EventLoop, LastWill, MqttOptions, Packet, QoS};
 #[cfg(unix)]
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::mpsc;
-use tracing::{info, warn};
+use tokio::time::MissedTickBehavior;
+use tracing::{debug, info, warn};
 
 use enphase_api::Envoy;
 use enphase_api::auth::{Enlighten, EntrezForm, FileTokenStore, Token};
 
-use crate::cache::{PublishMessage, StateCache};
-use crate::cli::{Args, TokenSource};
-use crate::controls::{EnphaseControls, EnvoyControls};
-use crate::discovery::{discovery_configs, zero_export_discovery_clear};
-use crate::payload::{Command, parse_command};
-use crate::state::{apply_command, poll_once};
-use crate::topics::BridgeTopics;
+use crate::cli::{Args, Mode, TokenSource};
+use crate::command::{self, Command, CommandContext};
+use crate::discovery::discovery_messages;
+use crate::entity::{EntityKey, EntitySpec, entities};
+use crate::read::{ALL_SOURCES, Gateway, GatewayInfo, enumerate, gateway_info, read};
+use crate::store::{EntityStore, PublishMessage};
+use crate::topics::Topics;
 
-/// The MQTT seam the driver and worker act through.
+/// The first reconnect delay after a broker error.
+const MIN_BACKOFF: Duration = Duration::from_secs(1);
+/// The longest reconnect delay.
+const MAX_BACKOFF: Duration = Duration::from_secs(60);
+/// Capacity of rumqttc's request queue.
 ///
-/// Behind a trait so their behaviour — above all, that the worker stays silent
-/// while the broker is disconnected, and that the driver subscribes on connect —
-/// can be unit-tested with a mock, without a live broker. [`AsyncClient`] is the
-/// real implementation; every publish and subscribe is `QoS::AtLeastOnce`.
-#[cfg_attr(test, mockall::automock)]
-#[async_trait]
+/// The connection gate keeps the worker from publishing while the queue
+/// cannot drain, so this only absorbs the reconnect burst.
+const CLIENT_CAPACITY: usize = 256;
+/// MQTT keep-alive interval.
+const KEEP_ALIVE: Duration = Duration::from_secs(30);
+
+/// The MQTT seam the worker publishes through.
+///
+/// [`AsyncClient`] implements it at `QoS` 1; tests use a recording fake.
 pub(crate) trait MqttClient {
     /// Publish one message.
     ///
     /// # Arguments
     ///
-    /// * `topic` - The topic to publish to.
-    /// * `retain` - Whether the broker retains the message.
-    /// * `payload` - The payload to publish.
+    /// * `message` - Topic, payload and retain flag.
+    ///
+    /// # Returns
+    ///
+    /// `Ok` once the client accepted the message.
     ///
     /// # Errors
     ///
-    /// Returns an error if the client rejects the publish.
-    async fn publish(&self, topic: String, retain: bool, payload: String) -> anyhow::Result<()>;
+    /// Returns an error when the client rejects the message.
+    async fn publish(&self, message: PublishMessage) -> anyhow::Result<()>;
 
-    /// Subscribe to one topic.
+    /// Subscribe to a topic filter.
     ///
     /// # Arguments
     ///
-    /// * `topic` - The topic to subscribe to.
+    /// * `filter` - The topic filter.
+    ///
+    /// # Returns
+    ///
+    /// `Ok` once the client accepted the subscription.
     ///
     /// # Errors
     ///
-    /// Returns an error if the client rejects the subscription.
-    async fn subscribe(&self, topic: String) -> anyhow::Result<()>;
+    /// Returns an error when the client rejects the subscription.
+    async fn subscribe(&self, filter: String) -> anyhow::Result<()>;
 }
 
-#[async_trait]
 impl MqttClient for AsyncClient {
-    #[inline]
-    async fn publish(&self, topic: String, retain: bool, payload: String) -> anyhow::Result<()> {
-        AsyncClient::publish(self, topic, QoS::AtLeastOnce, retain, payload).await?;
-        Ok(())
-    }
-
-    #[inline]
-    async fn subscribe(&self, topic: String) -> anyhow::Result<()> {
-        AsyncClient::subscribe(self, topic, QoS::AtLeastOnce).await?;
-        Ok(())
-    }
-}
-
-/// The discovery node id embedded in the HA config topics.
-const NODE_ID: &str = "enphase_bridge";
-/// The initial (and minimum) reconnect backoff.
-const MIN_BACKOFF: Duration = Duration::from_secs(1);
-/// The maximum reconnect backoff.
-const MAX_BACKOFF: Duration = Duration::from_secs(60);
-/// The MQTT client's in-flight request queue capacity.
-///
-/// The driver task drives `eventloop.poll()` continuously, so the queue drains
-/// even while the device worker is mid-publish; this sizing just absorbs a
-/// connection-time burst (availability + offline reset + discovery + state).
-const CLIENT_CAPACITY: usize = 256;
-/// The capacity of the driver → worker command channel.
-const COMMAND_CAPACITY: usize = 64;
-
-/// A message from the MQTT driver to the device worker.
-enum WorkerMsg {
-    /// The broker connection was (re)established.
-    Connected,
-    /// The broker connection was lost; the worker must stop publishing until the
-    /// next [`Connected`](WorkerMsg::Connected), or its publishes pile up in the
-    /// client queue that `poll()` cannot drain while disconnected.
-    Disconnected,
-    /// A command arrived on a command topic.
-    Command(Command),
-}
-
-/// The tunable resilience knobs the device worker runs with.
-#[derive(Debug, Clone, Copy)]
-struct ResilienceConfig {
-    /// Seconds between state polls.
-    poll_interval: u64,
-    /// Consecutive poll failures before an entity goes offline.
-    failure_threshold: u32,
-    /// Attempts per command before reverting.
-    command_retries: u32,
-    /// The export-limit `number`'s maximum, in watts.
-    export_limit_max: f64,
-}
-
-/// Compute the next reconnect backoff.
-///
-/// Doubles the current backoff, capped at `MAX_BACKOFF`.
-///
-/// # Arguments
-///
-/// * `current` - The current backoff duration.
-///
-/// # Returns
-///
-/// The next backoff duration.
-#[inline]
-#[must_use]
-pub fn next_backoff(current: Duration) -> Duration {
-    current.saturating_mul(2).min(MAX_BACKOFF)
-}
-
-/// Build the messages that reset every entity to offline on (re)connect.
-///
-/// The per-entity availability topics are retained, so a reconnect after a crash
-/// would otherwise leave the stale `online` from before the crash — the
-/// reachability lie this revision forbids. Published before the first poll, which
-/// then brings the reachable entities back online.
-///
-/// # Arguments
-///
-/// * `topics` - The bridge's topic layout.
-///
-/// # Returns
-///
-/// The reachability-off and three per-entity-offline messages, all retained.
-#[inline]
-#[must_use]
-pub fn offline_reset_messages(topics: &BridgeTopics) -> Vec<PublishMessage> {
-    vec![
-        PublishMessage {
-            topic: topics.reachability_state.clone(),
-            payload: "OFF".to_owned(),
-            retain: true,
-        },
-        PublishMessage {
-            topic: topics.panels_availability.clone(),
-            payload: "offline".to_owned(),
-            retain: true,
-        },
-        PublishMessage {
-            topic: topics.export_limit_availability.clone(),
-            payload: "offline".to_owned(),
-            retain: true,
-        },
-        PublishMessage {
-            topic: topics.grid_profile_availability.clone(),
-            payload: "offline".to_owned(),
-            retain: true,
-        },
-    ]
-}
-
-/// Publish a batch of messages, logging per-message failures.
-///
-/// # Arguments
-///
-/// * `client` - The connected MQTT client.
-/// * `messages` - The messages to publish.
-async fn publish_all(client: &impl MqttClient, messages: Vec<PublishMessage>) {
-    for message in messages {
-        if let Err(err) = client
-            .publish(message.topic, message.retain, message.payload)
-            .await
-        {
-            warn!("publish failed: {err}");
-        }
-    }
-}
-
-/// Publish the Home Assistant discovery configs, logging failures.
-///
-/// # Arguments
-///
-/// * `client` - The connected MQTT client.
-/// * `topics` - The bridge's topic layout.
-/// * `profile_options` - The grid-profile ids for the `select` entity.
-/// * `export_limit_max` - The export-limit `number`'s maximum, in watts.
-async fn publish_discovery(
-    client: &impl MqttClient,
-    topics: &BridgeTopics,
-    profile_options: &[String],
-    export_limit_max: f64,
-) {
-    for message in discovery_configs(topics, NODE_ID, profile_options, export_limit_max) {
-        if let Err(err) = client.publish(message.topic, true, message.payload).await {
-            warn!("discovery publish failed: {err}");
-        }
-    }
-}
-
-/// Publish the bridge-liveness availability, logging failures.
-///
-/// # Arguments
-///
-/// * `client` - The connected MQTT client.
-/// * `topics` - The bridge's topic layout.
-/// * `payload` - `online` or `offline`.
-async fn publish_availability(client: &impl MqttClient, topics: &BridgeTopics, payload: &str) {
-    if let Err(err) = client
-        .publish(topics.availability.clone(), true, payload.to_owned())
-        .await
-    {
-        warn!("availability publish failed: {err}");
-    }
-}
-
-/// Read a required configuration value, or report which one is missing.
-///
-/// # Arguments
-///
-/// * `value` - The optional argument value.
-/// * `flag` - The CLI flag name, for the error message.
-/// * `env` - The environment variable name, for the error message.
-///
-/// # Returns
-///
-/// The value as a string slice.
-///
-/// # Errors
-///
-/// Returns an error naming the missing flag and environment variable.
-fn require<'arg>(value: Option<&'arg str>, flag: &str, env: &str) -> anyhow::Result<&'arg str> {
-    value.ok_or_else(|| anyhow::anyhow!("missing required configuration: --{flag} (or {env})"))
-}
-
-/// The gateway serial: `given`, or else the one the gateway reports.
-///
-/// # Arguments
-///
-/// * `given` - The serial from the arguments, if any.
-/// * `gateway` - A handle to the gateway; `/info` needs no token.
-///
-/// # Returns
-///
-/// The gateway serial.
-///
-/// # Errors
-///
-/// Returns an error if no serial is given and `/info` cannot be read.
-async fn gateway_serial(given: Option<&str>, gateway: &Envoy) -> anyhow::Result<String> {
-    match given {
-        Some(serial) => Ok(serial.to_owned()),
-        None => gateway
-            .system()
-            .info()
-            .await?
-            .serial
-            .ok_or_else(|| anyhow::anyhow!("the gateway's /info reports no serial")),
-    }
-}
-
-/// Build the self-authenticating Envoy controls from the CLI arguments.
-///
-/// # Arguments
-///
-/// * `args` - The parsed CLI arguments.
-///
-/// # Returns
-///
-/// The device controls.
-///
-/// # Errors
-///
-/// Returns an error if any required Enphase identity argument is missing, the
-/// serial is not given and the gateway cannot report it, or the client cannot
-/// be built.
-async fn build_controls(args: &Args) -> anyhow::Result<EnvoyControls> {
-    let host = require(args.host.as_deref(), "host", "ENPHASE_GATEWAY_HOST")?;
-    let mut builder = Envoy::builder().host(host);
-    if let TokenSource::Token = args.token_source {
-        let jwt = require(args.token.as_deref(), "token", "ENPHASE_TOKEN")?;
-        builder = builder.token_provider(Token::parse(jwt)?);
-    } else {
-        let username = require(args.username.as_deref(), "username", "ENPHASE_USERNAME")?;
-        let password = require(args.password.as_deref(), "password", "ENPHASE_PASSWORD")?;
-        let serial = gateway_serial(
-            args.serial_number.as_deref(),
-            &Envoy::builder().host(host).build()?,
+    async fn publish(&self, message: PublishMessage) -> anyhow::Result<()> {
+        Self::publish(
+            self,
+            message.topic,
+            QoS::AtLeastOnce,
+            message.retain,
+            message.payload,
         )
         .await?;
-        builder = match args.token_source {
-            TokenSource::EntrezForm => {
-                let site_name =
-                    require(args.site_name.as_deref(), "site-name", "ENPHASE_SITE_NAME")?;
-                builder.token_provider(
-                    EntrezForm::new(username, password, site_name, serial.as_str())
-                        .commissioned(args.commissioned.unwrap_or(true)),
-                )
-            }
-            TokenSource::Enlighten | TokenSource::Token => {
-                builder.token_provider(Enlighten::new(username, password, serial.as_str()))
-            }
-        };
+        Ok(())
     }
+
+    /// Queue the subscription without waiting for queue space.
+    ///
+    /// The driver calls this, and the driver is the only task that drains the
+    /// queue, so waiting for space here could never end.
+    fn subscribe(&self, filter: String) -> impl Future<Output = anyhow::Result<()>> {
+        core::future::ready(
+            self.try_subscribe(filter, QoS::AtLeastOnce)
+                .map_err(anyhow::Error::from),
+        )
+    }
+}
+
+/// A message from the driver to the worker.
+#[derive(Debug)]
+enum WorkerMsg {
+    /// The broker acknowledged a (re)connection.
+    Connected,
+    /// The broker connection dropped; sent once per outage.
+    Disconnected,
+    /// A message arrived on a subscribed topic.
+    Publish {
+        /// Topic it arrived on.
+        topic: String,
+        /// Raw payload.
+        payload: Vec<u8>,
+        /// Whether the broker delivered it as a retained message.
+        retain: bool,
+    },
+}
+
+/// The worker's settings, taken from [`Args`].
+#[derive(Debug, Clone)]
+struct Settings {
+    /// Whether to publish Home Assistant discovery.
+    mode: Mode,
+    /// Home Assistant's discovery prefix.
+    discovery_prefix: String,
+    /// Largest accepted export limit in watts.
+    export_limit_max: f64,
+    /// Attempts per command.
+    command_retries: u32,
+}
+
+impl Settings {
+    /// Take the worker's settings from the arguments.
+    ///
+    /// # Arguments
+    ///
+    /// * `args` - The parsed arguments.
+    ///
+    /// # Returns
+    ///
+    /// The settings.
+    fn from_args(args: &Args) -> Self {
+        Self {
+            mode: args.mode,
+            discovery_prefix: args.discovery_prefix.clone(),
+            export_limit_max: args.export_limit_max,
+            command_retries: args.command_retries,
+        }
+    }
+
+    /// Home Assistant's birth topic.
+    ///
+    /// # Returns
+    ///
+    /// `<discovery_prefix>/status`.
+    fn birth_topic(&self) -> String {
+        format!("{}/status", self.discovery_prefix)
+    }
+}
+
+/// Owns the gateway and the entity store; polls, applies commands, publishes.
+struct Worker<C: MqttClient> {
+    /// MQTT client to publish through.
+    client: C,
+    /// The enumerated gateway.
+    gateway: Gateway,
+    /// The gateway's identity.
+    info: GatewayInfo,
+    /// The entity table.
+    specs: Vec<EntitySpec>,
+    /// Serial numbers of the enumerated microinverters.
+    serials: Vec<String>,
+    /// The topic tree.
+    topics: Topics,
+    /// Last known state of every entity.
+    store: EntityStore,
+    /// Whether the broker connection is up; nothing is published while `false`.
+    connected: bool,
+    /// The worker's settings.
+    settings: Settings,
+}
+
+impl<C: MqttClient> Worker<C> {
+    /// Build a disconnected worker with every entity unknown.
+    ///
+    /// # Arguments
+    ///
+    /// * `client` - MQTT client to publish through.
+    /// * `gateway` - The enumerated gateway.
+    /// * `info` - The gateway's identity.
+    /// * `topics` - The topic tree.
+    /// * `settings` - The worker's settings.
+    /// * `failure_threshold` - Consecutive failed reads before an entity goes offline.
+    ///
+    /// # Returns
+    ///
+    /// The worker.
+    fn new(
+        client: C,
+        gateway: Gateway,
+        info: GatewayInfo,
+        topics: Topics,
+        settings: Settings,
+        failure_threshold: u32,
+    ) -> Self {
+        let serials: Vec<String> = gateway
+            .inverters
+            .iter()
+            .map(|inverter| inverter.serial().to_owned())
+            .collect();
+        let specs = entities(&serials, settings.export_limit_max);
+        let store = EntityStore::new(specs.iter().map(|spec| spec.key.clone()), failure_threshold);
+        Self {
+            client,
+            gateway,
+            info,
+            specs,
+            serials,
+            topics,
+            store,
+            connected: false,
+            settings,
+        }
+    }
+
+    /// React to one message from the driver.
+    ///
+    /// `Connected` opens the connection gate and publishes availability, info,
+    /// discovery (HA mode) and every entity's state; `Disconnected` closes it.
+    /// A publish is either Home Assistant's birth message or a command.
+    ///
+    /// # Arguments
+    ///
+    /// * `msg` - The message.
+    async fn handle(&mut self, msg: WorkerMsg) {
+        match msg {
+            WorkerMsg::Connected => {
+                self.connected = true;
+                self.publish(vec![
+                    retained(self.topics.availability(), "online".to_owned()),
+                    retained(self.topics.info(), self.info_json()),
+                ])
+                .await;
+                self.publish_discovery().await;
+                self.publish_state().await;
+            }
+            WorkerMsg::Disconnected => self.connected = false,
+            WorkerMsg::Publish {
+                topic,
+                payload,
+                retain,
+            } => self.on_publish(&topic, &payload, retain).await,
+        }
+    }
+
+    /// React to a message on a subscribed topic.
+    ///
+    /// Home Assistant's `online` birth message (HA mode) republishes discovery
+    /// and state. A non-retained message on a command topic is applied; a
+    /// retained one is ignored, so a stale command never replays on reconnect.
+    /// Everything else, including the bridge's own state echoed back, is
+    /// dropped.
+    ///
+    /// # Arguments
+    ///
+    /// * `topic` - Topic it arrived on.
+    /// * `payload` - Raw payload.
+    /// * `retain` - Whether the broker delivered it as retained.
+    async fn on_publish(&mut self, topic: &str, payload: &[u8], retain: bool) {
+        if self.settings.mode == Mode::Ha && topic == self.settings.birth_topic() {
+            if payload == b"online" {
+                self.publish_discovery().await;
+                self.publish_state().await;
+            }
+        } else if let Some(key) = self.topics.parse_command(topic) {
+            if retain {
+                warn!(%topic, "ignoring a retained command; clear it on the broker");
+            } else {
+                self.command(&key, payload).await;
+            }
+        } else {
+            debug!(%topic, "ignoring a message on a non-command topic");
+        }
+    }
+
+    /// Parse and apply one command, then publish every entity's state.
+    ///
+    /// A failed write publishes the last-known-good state unchanged.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The commanded entity.
+    /// * `payload` - The raw command payload.
+    async fn command(&mut self, key: &EntityKey, payload: &[u8]) {
+        let ctx = CommandContext {
+            export_limit_max: self.settings.export_limit_max,
+            grid_profiles: self.store.grid_profiles(),
+            inverter_serials: &self.serials,
+        };
+        match command::parse(key, payload, &ctx) {
+            Ok(cmd) => {
+                self.apply(&cmd).await;
+                self.publish_state().await;
+            }
+            Err(reason) => warn!(entity = %key.path(), %reason, "dropping a command"),
+        }
+    }
+
+    /// Write a command to the gateway and record the outcome.
+    ///
+    /// After a successful write the affected sources are read back; when every
+    /// read-back fails the commanded values are recorded instead. Discovery is
+    /// republished (HA mode) when the grid profile list changed. A failed write
+    /// leaves the store untouched.
+    ///
+    /// # Arguments
+    ///
+    /// * `cmd` - The command.
+    async fn apply(&mut self, cmd: &Command) {
+        info!(?cmd, "applying a command");
+        if let Err(error) = command::apply(&self.gateway, cmd, self.settings.command_retries).await
+        {
+            warn!(?cmd, error = %format!("{error:#}"), "command failed");
+            return;
+        }
+        let readings = Box::pin(read(&self.gateway, cmd.sources())).await;
+        if readings.values.values().all(Result::is_err) {
+            self.store.record_optimistic(cmd.optimistic(&self.serials));
+        } else if self.store.record(readings) {
+            self.publish_discovery().await;
+        }
+    }
+
+    /// Read every source, record it, and publish when connected.
+    ///
+    /// Discovery is republished (HA mode) when the grid profile list changed.
+    async fn poll(&mut self) {
+        let readings = Box::pin(read(&self.gateway, ALL_SOURCES)).await;
+        if self.store.record(readings) {
+            self.publish_discovery().await;
+        }
+        self.publish_state().await;
+    }
+
+    /// The `info` payload.
+    ///
+    /// # Returns
+    ///
+    /// `{"serial", "firmware", "part_number"}` as JSON text.
+    fn info_json(&self) -> String {
+        serde_json::json!({
+            "serial": self.info.serial,
+            "firmware": self.info.firmware,
+            "part_number": self.info.part_number,
+        })
+        .to_string()
+    }
+
+    /// Publish every discovery config, in HA mode only.
+    async fn publish_discovery(&self) {
+        if self.settings.mode != Mode::Ha {
+            return;
+        }
+        let messages = discovery_messages(
+            &self.specs,
+            &self.topics,
+            &self.settings.discovery_prefix,
+            &self.info,
+            self.store.grid_profiles().unwrap_or_default(),
+        );
+        self.publish(messages).await;
+    }
+
+    /// Publish every entity's state and availability.
+    async fn publish_state(&self) {
+        self.publish(self.store.messages(&self.topics)).await;
+    }
+
+    /// Publish the bridge's `offline` availability when connected.
+    async fn shutdown(&self) {
+        self.publish(vec![retained(
+            self.topics.availability(),
+            "offline".to_owned(),
+        )])
+        .await;
+    }
+
+    /// Publish `messages` in order, or nothing while disconnected.
+    ///
+    /// # Arguments
+    ///
+    /// * `messages` - Messages to publish.
+    async fn publish(&self, messages: Vec<PublishMessage>) {
+        if !self.connected {
+            return;
+        }
+        for message in messages {
+            let topic = message.topic.clone();
+            if let Err(error) = self.client.publish(message).await {
+                warn!(%topic, %error, "publish failed");
+            }
+        }
+    }
+}
+
+/// A retained message.
+///
+/// # Arguments
+///
+/// * `topic` - Topic to publish on.
+/// * `payload` - Payload text.
+///
+/// # Returns
+///
+/// The message with `retain` set.
+const fn retained(topic: String, payload: String) -> PublishMessage {
+    PublishMessage {
+        topic,
+        payload,
+        retain: true,
+    }
+}
+
+/// Run the worker until a shutdown signal or the driver stops.
+///
+/// # Arguments
+///
+/// * `worker` - The worker.
+/// * `rx` - Messages from the driver.
+/// * `poll_interval` - Time between polls.
+///
+/// # Returns
+///
+/// `Ok` after a shutdown signal.
+///
+/// # Errors
+///
+/// Returns an error when the driver stops first.
+async fn run_worker<C>(
+    mut worker: Worker<C>,
+    mut rx: mpsc::UnboundedReceiver<WorkerMsg>,
+    poll_interval: Duration,
+) -> anyhow::Result<()>
+where
+    C: MqttClient,
+{
+    let mut interval = tokio::time::interval(poll_interval);
+    // A slow poll delays the next one; polls never overlap or burst.
+    interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    let shutdown = shutdown_signal();
+    tokio::pin!(shutdown);
+    loop {
+        tokio::select! {
+            () = &mut shutdown => {
+                info!("shutting down");
+                // Best effort: the driver is aborted right after, so this may
+                // never reach the broker. The Last Will is authoritative.
+                worker.shutdown().await;
+                return Ok(());
+            }
+            received = rx.recv() => match received {
+                Some(msg) => worker.handle(msg).await,
+                None => anyhow::bail!("the MQTT driver stopped"),
+            },
+            _ = interval.tick() => worker.poll().await,
+        }
+    }
+}
+
+/// Poll the MQTT event loop forever, forwarding events to the worker.
+///
+/// Subscribes on every `ConnAck`, forwards each incoming publish, sends one
+/// `Disconnected` per outage, and backs off 1 s doubling to 60 s on errors.
+/// Every send is on an unbounded channel, so nothing here waits on the worker.
+/// Returns when the worker has gone.
+///
+/// # Arguments
+///
+/// * `eventloop` - The rumqttc event loop.
+/// * `client` - The client, for subscribing.
+/// * `filters` - Topic filters to subscribe to on every connection.
+/// * `tx` - Channel to the worker.
+async fn drive(
+    mut eventloop: EventLoop,
+    client: AsyncClient,
+    filters: Vec<String>,
+    tx: mpsc::UnboundedSender<WorkerMsg>,
+) {
+    let mut backoff = MIN_BACKOFF;
+    let mut connected = false;
+    loop {
+        match eventloop.poll().await {
+            Ok(event) => {
+                let Some(msg) = forwarded(event) else {
+                    continue;
+                };
+                if matches!(msg, WorkerMsg::Connected) {
+                    connected = true;
+                    backoff = MIN_BACKOFF;
+                    subscribe_all(&client, &filters).await;
+                }
+                if tx.send(msg).is_err() {
+                    return;
+                }
+            }
+            Err(error) => {
+                warn!(%error, ?backoff, "MQTT connection error; reconnecting");
+                if core::mem::replace(&mut connected, false)
+                    && tx.send(WorkerMsg::Disconnected).is_err()
+                {
+                    return;
+                }
+                tokio::time::sleep(backoff).await;
+                backoff = backoff.saturating_mul(2).min(MAX_BACKOFF);
+            }
+        }
+    }
+}
+
+/// The worker message for an event-loop event.
+///
+/// # Arguments
+///
+/// * `event` - An event from the event loop.
+///
+/// # Returns
+///
+/// `Connected` for a `ConnAck`, `Publish` for an incoming publish, `None`
+/// for anything else.
+fn forwarded(event: Event) -> Option<WorkerMsg> {
+    match event {
+        Event::Incoming(Packet::ConnAck(_)) => {
+            info!("connected to the MQTT broker");
+            Some(WorkerMsg::Connected)
+        }
+        Event::Incoming(Packet::Publish(publish)) => Some(WorkerMsg::Publish {
+            topic: publish.topic,
+            payload: publish.payload.to_vec(),
+            retain: publish.retain,
+        }),
+        Event::Incoming(_) | Event::Outgoing(_) => None,
+    }
+}
+
+/// Subscribe to every filter, logging failures.
+///
+/// # Arguments
+///
+/// * `client` - The client.
+/// * `filters` - Topic filters.
+async fn subscribe_all(client: &AsyncClient, filters: &[String]) {
+    for filter in filters {
+        if let Err(error) = MqttClient::subscribe(client, filter.clone()).await {
+            warn!(%filter, %error, "subscribe failed");
+        }
+    }
+}
+
+/// Read a required argument, or name the missing one.
+///
+/// # Arguments
+///
+/// * `value` - The argument, if given.
+/// * `name` - The flag and env var, for the error.
+///
+/// # Returns
+///
+/// The value.
+///
+/// # Errors
+///
+/// Returns an error naming the missing argument.
+fn require<'arg>(value: Option<&'arg str>, name: &str) -> anyhow::Result<&'arg str> {
+    value.ok_or_else(|| anyhow::anyhow!("missing required configuration: {name}"))
+}
+
+/// Build the authenticated [`Envoy`] the arguments describe.
+///
+/// The `enlighten` and `entrez-form` sources read the gateway serial from
+/// `/info` (no token needed) when `--serial-number` is unset.
+///
+/// # Arguments
+///
+/// * `args` - The parsed arguments.
+///
+/// # Returns
+///
+/// The client, with the token cache attached when configured.
+///
+/// # Errors
+///
+/// Returns an error when a required argument is missing, the static token does
+/// not parse, `/info` cannot be read, or the client cannot be built.
+#[inline]
+pub async fn build_envoy(args: &Args) -> anyhow::Result<Envoy> {
+    let host = require(args.host.as_deref(), "--host (ENPHASE_GATEWAY_HOST)")?;
+    let account = || -> anyhow::Result<(&str, &str)> {
+        Ok((
+            require(args.username.as_deref(), "--username (ENPHASE_USERNAME)")?,
+            require(args.password.as_deref(), "--password (ENPHASE_PASSWORD)")?,
+        ))
+    };
+    let unauthenticated = Envoy::builder().host(host);
+    let mut builder = match args.token_source {
+        TokenSource::Token => {
+            let jwt = require(args.token.as_deref(), "--token (ENPHASE_TOKEN)")?;
+            unauthenticated.token_provider(Token::parse(jwt)?)
+        }
+        TokenSource::Enlighten => {
+            let (username, password) = account()?;
+            let serial = gateway_serial(args, host).await?;
+            unauthenticated.token_provider(Enlighten::new(username, password, serial))
+        }
+        TokenSource::EntrezForm => {
+            let (username, password) = account()?;
+            let site_name = require(args.site_name.as_deref(), "--site-name (ENPHASE_SITE_NAME)")?;
+            let serial = gateway_serial(args, host).await?;
+            unauthenticated.token_provider(
+                EntrezForm::new(username, password, site_name, serial)
+                    .commissioned(args.commissioned.unwrap_or(true)),
+            )
+        }
+    };
     if let Some(path) = &args.token_cache {
         builder = builder.token_store(FileTokenStore::new(path.clone()));
     }
-    Ok(EnvoyControls::new(builder.build()?))
+    Ok(builder.build()?)
 }
 
-/// Build the MQTT options, including the availability Last Will.
+/// The gateway serial: `--serial-number`, or else what `/info` reports.
 ///
 /// # Arguments
 ///
-/// * `args` - The parsed CLI arguments.
-/// * `topics` - The bridge's topic layout (for the Last Will topic).
+/// * `args` - The parsed arguments.
+/// * `host` - Gateway host.
 ///
 /// # Returns
 ///
-/// The configured MQTT options.
-fn build_mqtt_options(args: &Args, topics: &BridgeTopics) -> MqttOptions {
+/// The serial.
+///
+/// # Errors
+///
+/// Returns an error when no serial is given and `/info` cannot be read.
+async fn gateway_serial(args: &Args, host: &str) -> anyhow::Result<String> {
+    match args.serial_number.clone() {
+        Some(serial) => Ok(serial),
+        None => Ok(gateway_info(&Envoy::builder().host(host).build()?)
+            .await?
+            .serial),
+    }
+}
+
+/// Build the MQTT options, with the bridge availability as the Last Will.
+///
+/// # Arguments
+///
+/// * `args` - The parsed arguments.
+/// * `topics` - The topic tree.
+///
+/// # Returns
+///
+/// The options.
+fn mqtt_options(args: &Args, topics: &Topics) -> MqttOptions {
     let mut options = MqttOptions::new(
         args.mqtt_client_id.clone(),
         args.mqtt_host.clone(),
         args.mqtt_port,
     );
-    options.set_keep_alive(Duration::from_secs(30));
+    options.set_keep_alive(KEEP_ALIVE);
     options.set_last_will(LastWill::new(
-        topics.availability.clone(),
+        topics.availability(),
         "offline",
         QoS::AtLeastOnce,
         true,
@@ -353,23 +681,21 @@ fn build_mqtt_options(args: &Args, topics: &BridgeTopics) -> MqttOptions {
             options.set_credentials(username.clone(), password.clone());
         }
         (Some(_), None) | (None, Some(_)) => {
-            warn!("only one of MQTT username/password provided; connecting anonymously");
+            warn!("only one of MQTT username and password given; connecting anonymously");
         }
         (None, None) => {}
     }
     options
 }
 
-/// Complete when either `ctrl_c` (SIGINT) or SIGTERM fires.
+/// Complete on SIGINT or SIGTERM.
 ///
-/// Created once and pinned for the loop's lifetime, so the signal registration is
-/// not torn down and rebuilt each iteration. If the SIGTERM handler cannot be
-/// installed, it falls back to `ctrl_c` alone.
+/// Falls back to SIGINT alone when the SIGTERM handler cannot be installed.
 #[cfg(unix)]
 async fn shutdown_signal() {
     let ctrl_c = async {
-        if let Err(err) = tokio::signal::ctrl_c().await {
-            warn!("failed to listen for ctrl_c: {err}");
+        if let Err(error) = tokio::signal::ctrl_c().await {
+            warn!(%error, "cannot listen for Ctrl-C");
         }
     };
     match signal(SignalKind::terminate()) {
@@ -379,868 +705,261 @@ async fn shutdown_signal() {
                 _ = terminate.recv() => {},
             }
         }
-        Err(err) => {
-            warn!("SIGTERM handler unavailable: {err}; falling back to ctrl_c only");
+        Err(error) => {
+            warn!(%error, "cannot listen for SIGTERM; listening for Ctrl-C only");
             ctrl_c.await;
         }
     }
 }
 
-/// Complete when `ctrl_c` fires.
-///
-/// The non-unix fallback: there is no SIGTERM, so only `ctrl_c` ends the loop.
+/// Complete on Ctrl-C.
 #[cfg(not(unix))]
 async fn shutdown_signal() {
-    if let Err(err) = tokio::signal::ctrl_c().await {
-        warn!("failed to listen for ctrl_c: {err}");
+    if let Err(error) = tokio::signal::ctrl_c().await {
+        warn!(%error, "cannot listen for Ctrl-C");
     }
 }
 
-/// A reduction of an `eventloop.poll()` outcome to what the driver acts on.
+/// Run the bridge until SIGINT or SIGTERM.
 ///
-/// The concrete `rumqttc` packet and error types collapse to these four cases, so
-/// the driver's forwarding decisions ([`handle_driver_event`]) can be tested with
-/// plain values rather than a live event loop.
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum DriverEvent {
-    /// The broker acknowledged the connection (`ConnAck`).
-    Connected,
-    /// A publish arrived on a subscribed topic.
-    Publish {
-        /// The topic the publish arrived on.
-        topic: String,
-        /// The raw publish payload.
-        payload: Vec<u8>,
-    },
-    /// Any other incoming or outgoing packet the driver ignores.
-    Ignored,
-    /// A connection-level error; the event loop will reconnect.
-    Disconnected,
-}
-
-/// Reduce one `eventloop.poll()` outcome to a [`DriverEvent`].
+/// Reads the gateway's identity and enumerates it, then runs the MQTT driver
+/// on its own task and the worker on this one. On shutdown the worker
+/// publishes `offline` best-effort and the driver is aborted; the Last Will
+/// marks the bridge offline after a crash or an abrupt exit.
 ///
 /// # Arguments
 ///
-/// * `outcome` - The result of polling the MQTT event loop.
+/// * `args` - The parsed arguments.
 ///
 /// # Returns
 ///
-/// The matching [`DriverEvent`]; a connection error is logged and reduced to
-/// [`DriverEvent::Disconnected`].
-fn driver_event(outcome: Result<Event, rumqttc::ConnectionError>) -> DriverEvent {
-    match outcome {
-        Ok(Event::Incoming(Packet::ConnAck(_))) => DriverEvent::Connected,
-        Ok(Event::Incoming(Packet::Publish(publish))) => DriverEvent::Publish {
-            topic: publish.topic,
-            payload: publish.payload.to_vec(),
-        },
-        Ok(_) => DriverEvent::Ignored,
-        Err(err) => {
-            warn!("MQTT connection error: {err}");
-            DriverEvent::Disconnected
-        }
-    }
-}
-
-/// Handle one driver event, returning the message to forward to the worker.
-///
-/// A `Connected` event subscribes to the command topics and forwards
-/// [`WorkerMsg::Connected`]; a publish is parsed and forwarded as a command when
-/// it decodes; a disconnect forwards [`WorkerMsg::Disconnected`] exactly once per
-/// outage, so a storm of poll errors does not flood the channel. The
-/// `connected` flag is updated in place.
-///
-/// # Arguments
-///
-/// * `event` - The reduced poll outcome.
-/// * `connected` - The driver's connection flag, updated in place.
-/// * `client` - The MQTT client, for subscribing on connect.
-/// * `topics` - The bridge's topic layout.
-/// * `export_limit_max` - The export-limit cap, for command validation.
-///
-/// # Returns
-///
-/// The message to forward to the worker, or `None` when there is nothing to send.
-async fn handle_driver_event(
-    event: DriverEvent,
-    connected: &mut bool,
-    client: &impl MqttClient,
-    topics: &BridgeTopics,
-    export_limit_max: f64,
-) -> Option<WorkerMsg> {
-    match event {
-        DriverEvent::Connected => {
-            *connected = true;
-            info!("connected to MQTT broker; subscribing to command topics");
-            for topic in [
-                &topics.panels_command,
-                &topics.export_limit_command,
-                &topics.grid_profile_command,
-            ] {
-                if let Err(err) = client.subscribe(topic.clone()).await {
-                    warn!("subscribe to {topic} failed: {err}");
-                }
-            }
-            Some(WorkerMsg::Connected)
-        }
-        DriverEvent::Publish { topic, payload } => {
-            parse_command(&topic, &payload, topics, export_limit_max).map(WorkerMsg::Command)
-        }
-        DriverEvent::Ignored => None,
-        DriverEvent::Disconnected => {
-            // Forward the stop signal only on the transition, so a full client
-            // queue that `poll()` cannot drain while down does not wedge both
-            // tasks on the next reconnect — and a storm of errors sends one.
-            let was_connected = *connected;
-            *connected = false;
-            was_connected.then_some(WorkerMsg::Disconnected)
-        }
-    }
-}
-
-/// Drive the MQTT event loop and forward events to the device worker.
-///
-/// Loops `eventloop.poll()` without interruption so the keep-alive is never
-/// blocked by device I/O, reducing each outcome to a [`DriverEvent`] and acting on
-/// it through [`handle_driver_event`]. A disconnect backs off (non-blocking, since
-/// this is its own task) and lets the event loop reconnect. Returns when the
-/// worker's receiver is gone.
-///
-/// # Arguments
-///
-/// * `eventloop` - The MQTT event loop to drive.
-/// * `client` - The MQTT client, for subscribing.
-/// * `topics` - The bridge's topic layout.
-/// * `tx` - The channel to the device worker.
-/// * `export_limit_max` - The export-limit cap, for command validation.
-async fn mqtt_driver(
-    mut eventloop: rumqttc::EventLoop,
-    client: AsyncClient,
-    topics: BridgeTopics,
-    tx: mpsc::Sender<WorkerMsg>,
-    export_limit_max: f64,
-) {
-    let mut backoff = MIN_BACKOFF;
-    let mut connected = false;
-    loop {
-        let event = driver_event(eventloop.poll().await);
-        let disconnected = event == DriverEvent::Disconnected;
-        if event == DriverEvent::Connected {
-            backoff = MIN_BACKOFF;
-        }
-        if let Some(message) =
-            handle_driver_event(event, &mut connected, &client, &topics, export_limit_max).await
-            && tx.send(message).await.is_err()
-        {
-            return;
-        }
-        if disconnected {
-            warn!("reconnecting in {backoff:?}");
-            tokio::time::sleep(backoff).await;
-            backoff = next_backoff(backoff);
-        }
-    }
-}
-
-/// Publish the full connect-time sequence: availability, offline reset, poll.
-///
-/// Brings the bridge online, resets every entity to offline (clearing stale
-/// retained `online`), clears the retired zero-export entity, performs the first
-/// poll, then republishes discovery (with any freshly-read profile options) and
-/// the cache state.
-///
-/// # Arguments
-///
-/// * `client` - The connected MQTT client.
-/// * `controls` - The device controls.
-/// * `topics` - The bridge's topic layout.
-/// * `cache` - The state cache to seed from the first poll.
-/// * `export_limit_max` - The export-limit `number`'s maximum, in watts.
-async fn on_connect(
-    client: &impl MqttClient,
-    controls: &impl EnphaseControls,
-    topics: &BridgeTopics,
-    cache: &mut StateCache,
-    export_limit_max: f64,
-) {
-    publish_availability(client, topics, "online").await;
-    publish_all(client, offline_reset_messages(topics)).await;
-    publish_all(
-        client,
-        vec![into_publish(zero_export_discovery_clear(NODE_ID))],
-    )
-    .await;
-    poll_once(controls, cache).await;
-    publish_discovery(client, topics, cache.profile_options(), export_limit_max).await;
-    publish_all(client, cache.messages(topics)).await;
-}
-
-/// Poll the device once, publishing the refreshed state only when connected.
-///
-/// The poll always runs so the cache tracks the device, but publishing is gated on
-/// the broker connection: while disconnected, `eventloop.poll()` cannot drain the
-/// client's request queue, so publishing anyway would fill it and wedge the driver
-/// and worker against each other on reconnect. The next
-/// [`Connected`](WorkerMsg::Connected) republishes the full cache through
-/// [`on_connect`].
-///
-/// # Arguments
-///
-/// * `connected` - Whether the broker connection is currently up.
-/// * `client` - The publish seam.
-/// * `controls` - The device controls to read.
-/// * `topics` - The bridge's topic layout.
-/// * `cache` - The state cache to refresh.
-/// * `export_limit_max` - The export-limit `number`'s maximum, in watts.
-async fn poll_and_publish(
-    connected: bool,
-    client: &impl MqttClient,
-    controls: &impl EnphaseControls,
-    topics: &BridgeTopics,
-    cache: &mut StateCache,
-    export_limit_max: f64,
-) {
-    poll_once(controls, cache).await;
-    if connected {
-        publish_discovery(client, topics, cache.profile_options(), export_limit_max).await;
-        publish_all(client, cache.messages(topics)).await;
-    }
-}
-
-/// Convert a discovery message into a retained [`PublishMessage`].
-///
-/// # Arguments
-///
-/// * `message` - The discovery message.
-///
-/// # Returns
-///
-/// The equivalent retained publish message.
-fn into_publish(message: crate::discovery::DiscoveryMessage) -> PublishMessage {
-    PublishMessage {
-        topic: message.topic,
-        payload: message.payload,
-        retain: true,
-    }
-}
-
-/// Handle one message from the driver, updating the cache and connection flag.
-///
-/// `Connected` runs the full connect-time publish sequence; `Disconnected` stops
-/// publishing until the next connect; a `Command` is applied (reverting to
-/// last-known-good on failure) and the refreshed cache published only while
-/// connected. A `None` means the driver's sender is gone, which is an error so a
-/// supervisor restarts the process.
-///
-/// # Arguments
-///
-/// * `message` - The message received, or `None` if the driver ended.
-/// * `connected` - The worker's connection flag, updated in place.
-/// * `client` - The MQTT client to publish through.
-/// * `controls` - The device controls.
-/// * `topics` - The bridge's topic layout.
-/// * `cache` - The state cache, updated in place.
-/// * `config` - The resilience knobs.
+/// `Ok` after a shutdown signal.
 ///
 /// # Errors
 ///
-/// Returns an error if `message` is `None` (the driver task ended).
-async fn handle_worker_msg(
-    message: Option<WorkerMsg>,
-    connected: &mut bool,
-    client: &impl MqttClient,
-    controls: &impl EnphaseControls,
-    topics: &BridgeTopics,
-    cache: &mut StateCache,
-    config: ResilienceConfig,
-) -> anyhow::Result<()> {
-    match message {
-        Some(WorkerMsg::Connected) => {
-            *connected = true;
-            on_connect(client, controls, topics, cache, config.export_limit_max).await;
-            Ok(())
-        }
-        Some(WorkerMsg::Disconnected) => {
-            *connected = false;
-            Ok(())
-        }
-        Some(WorkerMsg::Command(command)) => {
-            if let Err(err) = apply_command(command, controls, cache, config.command_retries).await
-            {
-                warn!("command failed, reverting to last-known-good: {err:#}");
-            }
-            if *connected {
-                publish_all(client, cache.messages(topics)).await;
-            }
-            Ok(())
-        }
-        None => Err(anyhow::anyhow!(
-            "MQTT driver task ended before shutdown; restarting"
-        )),
-    }
-}
-
-/// The device worker: own the controls and cache, service the channel and poll.
-///
-/// Runs in the caller's task. Reacts to connection events and commands from the
-/// driver, polls on the interval, and publishes the cache's view while the
-/// broker is connected. On a shutdown signal it publishes availability `offline`
-/// once and returns `Ok`, after which [`run`] aborts the driver. If the
-/// driver task ends first (its sender is dropped), the worker returns an error so
-/// a supervisor restarts the process rather than leaving it silently idle.
-///
-/// # Arguments
-///
-/// * `client` - The connected MQTT client.
-/// * `controls` - The device controls (owned).
-/// * `topics` - The bridge's topic layout.
-/// * `rx` - The channel from the MQTT driver.
-/// * `config` - The resilience knobs (poll interval, thresholds, cap).
-///
-/// # Errors
-///
-/// Returns an error if the MQTT driver task ends before a shutdown signal.
-async fn device_worker(
-    client: impl MqttClient,
-    controls: impl EnphaseControls,
-    topics: BridgeTopics,
-    mut rx: mpsc::Receiver<WorkerMsg>,
-    config: ResilienceConfig,
-) -> anyhow::Result<()> {
-    let mut cache = StateCache::new(config.failure_threshold);
-    let mut connected = false;
-    let mut interval = tokio::time::interval(Duration::from_secs(config.poll_interval));
-    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-
-    let shutdown = shutdown_signal();
-    tokio::pin!(shutdown);
-
-    loop {
-        tokio::select! {
-            () = &mut shutdown => {
-                info!("shutdown signal received; marking bridge offline");
-                // The authoritative offline signal is the Last Will: returning
-                // here makes `run` abort the driver, which closes the socket
-                // without a DISCONNECT, so the broker fires the retained LWT. This
-                // enqueued publish is a best-effort redundancy and may not flush
-                // before the driver is dropped. Anything that later sends a
-                // graceful DISCONNECT would suppress the LWT and must drain this
-                // publish itself first.
-                publish_availability(&client, &topics, "offline").await;
-                return Ok(());
-            }
-            message = rx.recv() => {
-                handle_worker_msg(
-                    message,
-                    &mut connected,
-                    &client,
-                    &controls,
-                    &topics,
-                    &mut cache,
-                    config,
-                )
-                .await?;
-            }
-            _ = interval.tick() => {
-                poll_and_publish(
-                    connected,
-                    &client,
-                    &controls,
-                    &topics,
-                    &mut cache,
-                    config.export_limit_max,
-                )
-                .await;
-            }
-        }
-    }
-}
-
-/// Run the bridge until a shutdown signal is received.
-///
-/// Connects to MQTT and runs two cooperating tasks: a spawned driver that keeps
-/// the event loop polled, and a worker in the current task that owns the device
-/// controls and cache. The worker returns on SIGINT/SIGTERM, and the driver is
-/// then aborted. The broker's Last Will marks the bridge offline, after a
-/// shutdown or a crash alike.
-///
-/// # Arguments
-///
-/// * `args` - The parsed CLI arguments.
-///
-/// # Errors
-///
-/// Returns an error if a required Enphase identity argument is missing (before the
-/// loop starts), or if the MQTT driver task ends before shutdown. Transient
-/// broker and Envoy failures are logged and folded into availability, not
-/// returned.
+/// Returns an error when a required argument is missing, the gateway cannot be
+/// identified or enumerated at startup, or the MQTT driver stops. Broker and
+/// gateway failures after startup are logged and retried.
 #[inline]
 pub async fn run(args: Args) -> anyhow::Result<()> {
-    let topics = BridgeTopics::new(&args.topic_prefix);
-    let controls = build_controls(&args).await?;
-    let options = build_mqtt_options(&args, &topics);
+    let envoy = build_envoy(&args).await?;
+    let info = gateway_info(&envoy).await?;
+    let gateway = enumerate(envoy).await?;
+    info!(
+        serial = %info.serial,
+        firmware = %info.firmware,
+        inverters = gateway.inverters.len(),
+        "gateway enumerated"
+    );
 
-    let (client, eventloop) = AsyncClient::new(options, CLIENT_CAPACITY);
-    let (tx, rx) = mpsc::channel::<WorkerMsg>(COMMAND_CAPACITY);
-
-    let config = ResilienceConfig {
-        poll_interval: args.poll_interval,
-        failure_threshold: args.poll_failure_threshold,
-        command_retries: args.command_retries,
-        export_limit_max: args.export_limit_max,
-    };
-
-    info!("enphase-bridge starting; connecting to MQTT broker");
-
-    let driver = tokio::spawn(mqtt_driver(
-        eventloop,
+    let topics = Topics::new(&args.topic_prefix);
+    let settings = Settings::from_args(&args);
+    let mut filters = vec![topics.command_filter()];
+    if settings.mode == Mode::Ha {
+        filters.push(settings.birth_topic());
+    }
+    let (client, eventloop) = AsyncClient::new(mqtt_options(&args, &topics), CLIENT_CAPACITY);
+    let (tx, rx) = mpsc::unbounded_channel();
+    let worker = Worker::new(
         client.clone(),
-        topics.clone(),
-        tx,
-        config.export_limit_max,
-    ));
-    let result = device_worker(client, controls, topics, rx, config).await;
-    // Wait for the abort so the event loop, and its socket, is dropped before
-    // returning. The JoinError is either the abort's cancellation or a driver
-    // panic, which already surfaced through the worker's channel error.
+        gateway,
+        info,
+        topics,
+        settings,
+        args.poll_failure_threshold,
+    );
+
+    let driver = tokio::spawn(drive(eventloop, client, filters, tx));
+    let result = run_worker(worker, rx, Duration::from_secs(args.poll_interval)).await;
     driver.abort();
+    // The JoinError is the abort itself, or a driver panic the worker already
+    // reported as the driver stopping.
     drop(driver.await);
     result
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
-    use core::time::Duration;
+    use std::sync::Mutex;
 
     use pretty_assertions::assert_eq;
+    use rstest::rstest;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer};
 
-    #[test]
-    fn next_backoff_doubles_and_caps() {
-        assert_eq!(next_backoff(Duration::from_secs(1)), Duration::from_secs(2));
-        assert_eq!(
-            next_backoff(Duration::from_secs(40)),
-            Duration::from_secs(60)
-        );
+    use crate::bridge::{MqttClient, Settings, Worker, WorkerMsg};
+    use crate::cli::Mode;
+    use crate::read::{enumerate, gateway_info};
+    use crate::store::PublishMessage;
+    use crate::test_support::{envoy_for, fixture_response, mount_fixture_set};
+    use crate::topics::Topics;
+
+    /// Records every publish.
+    #[derive(Default)]
+    struct RecordingClient {
+        published: Mutex<Vec<PublishMessage>>,
     }
 
-    use crate::controls::{ExportLimit, GridProfiles, MockEnphaseControls};
-
-    /// Mock controls that answer every read with a fixed, reachable value.
-    fn reachable_controls() -> MockEnphaseControls {
-        let mut controls = MockEnphaseControls::new();
-        controls.expect_panels_state().returning(|| Ok(true));
-        controls.expect_export_limit_state().returning(|| {
-            Ok(ExportLimit {
-                enabled: true,
-                limit_w: 0.0,
-            })
-        });
-        controls.expect_grid_profiles().returning(|| {
-            Ok(GridProfiles {
-                selected_id: "AUS_A:1.2".to_owned(),
-                available: vec!["AUS_A:1.2".to_owned()],
-            })
-        });
-        controls
-    }
-
-    #[tokio::test]
-    async fn poll_and_publish_stays_silent_while_disconnected() {
-        let controls = reachable_controls();
-        let mut publisher = MockMqttClient::new();
-        // The regression guard for the broker-outage deadlock: a disconnected tick
-        // must not enqueue a single publish, or the queue fills and wedges both
-        // tasks on reconnect.
-        publisher.expect_publish().never();
-        let topics = BridgeTopics::new("enphase");
-        let mut cache = StateCache::new(3);
-        poll_and_publish(false, &publisher, &controls, &topics, &mut cache, 5_000.0).await;
-        // The poll still refreshed the cache, ready for the next reconnect.
-        assert!(
-            cache
-                .messages(&topics)
-                .iter()
-                .any(|m| m.topic == topics.panels_state && m.payload == "ON")
-        );
-    }
-
-    #[tokio::test]
-    async fn poll_and_publish_publishes_while_connected() {
-        let controls = reachable_controls();
-        let mut publisher = MockMqttClient::new();
-        publisher
-            .expect_publish()
-            .times(1..)
-            .returning(|_topic, _retain, _payload| Ok(()));
-        let topics = BridgeTopics::new("enphase");
-        let mut cache = StateCache::new(3);
-        poll_and_publish(true, &publisher, &controls, &topics, &mut cache, 5_000.0).await;
-    }
-
-    use clap::Parser as _;
-
-    /// Parse an `Args` with the required identity flags plus any extras.
-    fn args_with(extra: &[&str]) -> Args {
-        let mut argv = vec![
-            "enphase-bridge",
-            "--username",
-            "user",
-            "--password",
-            "pass",
-            "--host",
-            "envoy.local",
-            "--serial-number",
-            "121212121212",
-        ];
-        argv.extend_from_slice(extra);
-        Args::try_parse_from(argv).expect("args parse")
-    }
-
-    #[test]
-    fn require_returns_value_or_names_the_missing_flag() {
-        assert_eq!(
-            require(Some("here"), "flag", "ENV").expect("present"),
-            "here"
-        );
-        let err = require(None, "flag", "ENV").expect_err("missing");
-        let message = format!("{err}");
-        assert!(message.contains("--flag"));
-        assert!(message.contains("ENV"));
-    }
-
-    #[test]
-    fn build_mqtt_options_handles_credential_combinations() {
-        let topics = BridgeTopics::new("enphase");
-        // No credentials: anonymous, no warning.
-        let _anon = build_mqtt_options(&args_with(&[]), &topics);
-        // Both credentials: authenticated.
-        let _auth = build_mqtt_options(
-            &args_with(&["--mqtt-username", "u", "--mqtt-password", "p"]),
-            &topics,
-        );
-        // Only one credential: the partial-credential warning branch.
-        let _partial = build_mqtt_options(&args_with(&["--mqtt-username", "u"]), &topics);
-    }
-
-    #[rstest::rstest]
-    #[case::given(Some("999999999999"), "999999999999")]
-    #[case::read_from_info(None, "121212121212")]
-    #[tokio::test]
-    async fn gateway_serial_prefers_the_argument(
-        #[case] given: Option<&str>,
-        #[case] expected: &str,
-    ) {
-        let server = wiremock::MockServer::start().await;
-        let info = std::fs::read_to_string(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../fixtures/envoy/info.json"
-        ))
-        .expect("info fixture exists");
-        let body: serde_json::Value = serde_json::from_str(&info).expect("fixture is JSON");
-        wiremock::Mock::given(wiremock::matchers::path("/info"))
-            .respond_with(
-                wiremock::ResponseTemplate::new(200).set_body_string(
-                    body.get("body")
-                        .and_then(serde_json::Value::as_str)
-                        .expect("fixture has a body"),
-                ),
-            )
-            .mount(&server)
-            .await;
-        let envoy = Envoy::builder()
-            .base_url(server.uri().parse().expect("valid url"))
-            .build()
-            .expect("envoy builds");
-
-        let serial = gateway_serial(given, &envoy)
-            .await
-            .expect("serial resolves");
-
-        assert_eq!(serial, expected);
-    }
-
-    #[tokio::test]
-    async fn build_controls_succeeds_with_full_identity() {
-        // Constructs the self-authenticating client without any network contact.
-        let _controls = build_controls(&args_with(&[]))
-            .await
-            .expect("controls build");
-    }
-
-    /// A resilience config with small, test-friendly values.
-    fn test_config() -> ResilienceConfig {
-        ResilienceConfig {
-            poll_interval: 30,
-            failure_threshold: 3,
-            command_retries: 2,
-            export_limit_max: 5_000.0,
+    impl RecordingClient {
+        fn take(&self) -> Vec<PublishMessage> {
+            core::mem::take(&mut *self.published.lock().expect("lock is not poisoned"))
         }
     }
 
-    #[tokio::test]
-    async fn on_connect_brings_the_bridge_online() {
-        let controls = reachable_controls();
-        let mut client = MockMqttClient::new();
-        // The availability-online publish must happen exactly once; `.times(1)` is
-        // verified on drop, so its absence fails the test. A catch-all absorbs the
-        // discovery and state publishes that follow.
-        client
-            .expect_publish()
-            .withf(|topic, _retain, payload| topic == "enphase/availability" && payload == "online")
-            .times(1)
-            .returning(|_topic, _retain, _payload| Ok(()));
-        client
-            .expect_publish()
-            .returning(|_topic, _retain, _payload| Ok(()));
-        let topics = BridgeTopics::new("enphase");
-        let mut cache = StateCache::new(3);
-        on_connect(&client, &controls, &topics, &mut cache, 5_000.0).await;
+    impl MqttClient for RecordingClient {
+        fn publish(&self, message: PublishMessage) -> impl Future<Output = anyhow::Result<()>> {
+            self.published
+                .lock()
+                .expect("lock is not poisoned")
+                .push(message);
+            core::future::ready(Ok(()))
+        }
+
+        fn subscribe(&self, _filter: String) -> impl Future<Output = anyhow::Result<()>> {
+            core::future::ready(Ok(()))
+        }
     }
 
-    #[tokio::test]
-    async fn driver_connect_subscribes_and_forwards() {
-        let mut client = MockMqttClient::new();
-        client
-            .expect_subscribe()
-            .times(3)
-            .returning(|_topic| Ok(()));
-        let topics = BridgeTopics::new("enphase");
-        let mut connected = false;
-        let message = handle_driver_event(
-            DriverEvent::Connected,
-            &mut connected,
-            &client,
-            &topics,
-            5_000.0,
-        )
-        .await;
-        assert!(connected);
-        assert!(matches!(message, Some(WorkerMsg::Connected)));
-    }
-
-    #[tokio::test]
-    async fn driver_parses_a_publish_into_a_command() {
-        let client = MockMqttClient::new();
-        let topics = BridgeTopics::new("enphase");
-        let mut connected = true;
-        let event = DriverEvent::Publish {
-            topic: topics.panels_command.clone(),
-            payload: b"ON".to_vec(),
+    /// A worker on the fixture gateway; mount overrides on `server` first.
+    async fn worker(server: &MockServer, mode: Mode) -> Worker<RecordingClient> {
+        mount_fixture_set(server).await;
+        let envoy = envoy_for(server);
+        let info = gateway_info(&envoy)
+            .await
+            .expect("fixture /info has a serial");
+        let gateway = enumerate(envoy).await.expect("gateway enumerates");
+        let settings = Settings {
+            mode,
+            discovery_prefix: "homeassistant".to_owned(),
+            export_limit_max: 5000.0,
+            command_retries: 1,
         };
-        let message = handle_driver_event(event, &mut connected, &client, &topics, 5_000.0).await;
-        assert!(matches!(
-            message,
-            Some(WorkerMsg::Command(Command::SetPanels(true)))
-        ));
+        Worker::new(
+            RecordingClient::default(),
+            gateway,
+            info,
+            Topics::new("enphase"),
+            settings,
+            3,
+        )
+    }
+
+    fn publish(topic: &str, payload: &str, retain: bool) -> WorkerMsg {
+        WorkerMsg::Publish {
+            topic: topic.to_owned(),
+            payload: payload.as_bytes().to_vec(),
+            retain,
+        }
+    }
+
+    async fn mount_pv_limit_write(server: &MockServer, times: u64) {
+        Mock::given(method("POST"))
+            .and(path("/ivp/sc/pvlimit"))
+            .respond_with(fixture_response("dpel-set"))
+            .expect(times)
+            .mount(server)
+            .await;
     }
 
     #[tokio::test]
-    async fn driver_drops_an_unparsable_publish() {
-        let client = MockMqttClient::new();
-        let topics = BridgeTopics::new("enphase");
-        let mut connected = true;
-        let event = DriverEvent::Publish {
-            topic: "enphase/nope".to_owned(),
-            payload: b"ON".to_vec(),
-        };
-        let message = handle_driver_event(event, &mut connected, &client, &topics, 5_000.0).await;
-        assert!(message.is_none());
+    async fn stays_silent_while_disconnected() {
+        let server = MockServer::start().await;
+        let mut worker = worker(&server, Mode::Ha).await;
+
+        worker.poll().await;
+
+        assert_eq!(worker.client.take(), Vec::new());
     }
 
+    #[rstest]
+    #[case::ha(Mode::Ha, true)]
+    #[case::generic(Mode::Generic, false)]
     #[tokio::test]
-    async fn driver_ignored_event_sends_nothing() {
-        let client = MockMqttClient::new();
-        let topics = BridgeTopics::new("enphase");
-        let mut connected = true;
-        let message = handle_driver_event(
-            DriverEvent::Ignored,
-            &mut connected,
-            &client,
-            &topics,
-            5_000.0,
-        )
-        .await;
-        assert!(message.is_none());
-        assert!(connected);
-    }
+    async fn connect_publishes_availability_discovery_then_state(
+        #[case] mode: Mode,
+        #[case] discovery: bool,
+    ) {
+        let server = MockServer::start().await;
+        let mut worker = worker(&server, mode).await;
+        worker.poll().await;
 
-    #[tokio::test]
-    async fn driver_signals_disconnect_once_per_outage() {
-        let client = MockMqttClient::new();
-        let topics = BridgeTopics::new("enphase");
-        let mut connected = true;
-        let first = handle_driver_event(
-            DriverEvent::Disconnected,
-            &mut connected,
-            &client,
-            &topics,
-            5_000.0,
-        )
-        .await;
-        assert!(matches!(first, Some(WorkerMsg::Disconnected)));
-        assert!(!connected);
-        // A second error while already disconnected sends nothing.
-        let second = handle_driver_event(
-            DriverEvent::Disconnected,
-            &mut connected,
-            &client,
-            &topics,
-            5_000.0,
-        )
-        .await;
-        assert!(second.is_none());
-    }
+        worker.handle(WorkerMsg::Connected).await;
 
-    #[tokio::test]
-    async fn worker_connected_runs_connect_sequence() {
-        let controls = reachable_controls();
-        let mut client = MockMqttClient::new();
-        client
-            .expect_publish()
-            .times(1..)
-            .returning(|_topic, _retain, _payload| Ok(()));
-        let topics = BridgeTopics::new("enphase");
-        let mut cache = StateCache::new(3);
-        let mut connected = false;
-        handle_worker_msg(
-            Some(WorkerMsg::Connected),
-            &mut connected,
-            &client,
-            &controls,
-            &topics,
-            &mut cache,
-            test_config(),
-        )
-        .await
-        .expect("connect handled");
-        assert!(connected);
-    }
-
-    #[tokio::test]
-    async fn worker_disconnect_stops_publishing() {
-        let controls = MockEnphaseControls::new();
-        let mut client = MockMqttClient::new();
-        client.expect_publish().never();
-        let topics = BridgeTopics::new("enphase");
-        let mut cache = StateCache::new(3);
-        let mut connected = true;
-        handle_worker_msg(
-            Some(WorkerMsg::Disconnected),
-            &mut connected,
-            &client,
-            &controls,
-            &topics,
-            &mut cache,
-            test_config(),
-        )
-        .await
-        .expect("disconnect handled");
-        assert!(!connected);
-    }
-
-    #[tokio::test]
-    async fn worker_command_while_disconnected_applies_but_does_not_publish() {
-        let mut controls = MockEnphaseControls::new();
-        controls
-            .expect_set_export_limit()
-            .returning(|_watts| Ok(()));
-        controls.expect_export_limit_state().returning(|| {
-            Ok(ExportLimit {
-                enabled: true,
-                limit_w: 5_000.0,
-            })
-        });
-        let mut client = MockMqttClient::new();
-        client.expect_publish().never();
-        let topics = BridgeTopics::new("enphase");
-        let mut cache = StateCache::new(3);
-        let mut connected = false;
-        handle_worker_msg(
-            Some(WorkerMsg::Command(Command::SetExportLimit(5_000.0))),
-            &mut connected,
-            &client,
-            &controls,
-            &topics,
-            &mut cache,
-            test_config(),
-        )
-        .await
-        .expect("command handled");
-    }
-
-    #[tokio::test]
-    async fn worker_command_while_connected_publishes() {
-        let mut controls = MockEnphaseControls::new();
-        controls
-            .expect_set_export_limit()
-            .returning(|_watts| Ok(()));
-        controls.expect_export_limit_state().returning(|| {
-            Ok(ExportLimit {
-                enabled: true,
-                limit_w: 5_000.0,
-            })
-        });
-        let mut client = MockMqttClient::new();
-        client
-            .expect_publish()
-            .times(1..)
-            .returning(|_topic, _retain, _payload| Ok(()));
-        let topics = BridgeTopics::new("enphase");
-        let mut cache = StateCache::new(3);
-        let mut connected = true;
-        handle_worker_msg(
-            Some(WorkerMsg::Command(Command::SetExportLimit(5_000.0))),
-            &mut connected,
-            &client,
-            &controls,
-            &topics,
-            &mut cache,
-            test_config(),
-        )
-        .await
-        .expect("command handled");
-    }
-
-    #[tokio::test]
-    async fn worker_driver_exit_is_an_error() {
-        let controls = MockEnphaseControls::new();
-        let client = MockMqttClient::new();
-        let topics = BridgeTopics::new("enphase");
-        let mut cache = StateCache::new(3);
-        let mut connected = true;
-        let result = handle_worker_msg(
-            None,
-            &mut connected,
-            &client,
-            &controls,
-            &topics,
-            &mut cache,
-            test_config(),
-        )
-        .await;
-        let _err = result.expect_err("a dead driver is an error so the process restarts");
-    }
-
-    #[test]
-    fn offline_reset_messages_cover_all_entities() {
-        let topics = BridgeTopics::new("enphase");
-        let msgs = offline_reset_messages(&topics);
-        assert!(msgs.iter().all(|m| m.retain));
-        let found: Vec<(&str, &str)> = msgs
-            .iter()
-            .map(|m| (m.topic.as_str(), m.payload.as_str()))
-            .collect();
+        let published = worker.client.take();
         assert_eq!(
-            found,
-            vec![
-                (topics.reachability_state.as_str(), "OFF"),
-                (topics.panels_availability.as_str(), "offline"),
-                (topics.export_limit_availability.as_str(), "offline"),
-                (topics.grid_profile_availability.as_str(), "offline"),
-            ]
+            published.first(),
+            Some(&PublishMessage {
+                topic: "enphase/availability".to_owned(),
+                payload: "online".to_owned(),
+                retain: true,
+            })
+        );
+        let last_discovery = published
+            .iter()
+            .rposition(|m| m.topic.starts_with("homeassistant/"));
+        assert_eq!(last_discovery.is_some(), discovery);
+        let panels = published
+            .iter()
+            .position(|m| m.topic == "enphase/panels")
+            .expect("panels state is published");
+        assert_eq!(
+            published.get(panels).map(|m| m.payload.as_str()),
+            Some("ON")
+        );
+        assert!(last_discovery.is_none_or(|index| index < panels));
+        assert!(published.iter().all(|m| m.retain));
+    }
+
+    #[tokio::test]
+    async fn ha_birth_republishes_discovery() {
+        let server = MockServer::start().await;
+        let mut worker = worker(&server, Mode::Ha).await;
+        worker.handle(WorkerMsg::Connected).await;
+        worker.client.take();
+
+        worker
+            .handle(publish("homeassistant/status", "online", false))
+            .await;
+
+        assert!(
+            worker
+                .client
+                .take()
+                .iter()
+                .any(|m| m.topic.starts_with("homeassistant/"))
+        );
+    }
+
+    #[tokio::test]
+    async fn ignores_retained_commands() {
+        let server = MockServer::start().await;
+        mount_pv_limit_write(&server, 0).await;
+        let mut worker = worker(&server, Mode::Ha).await;
+        worker.handle(WorkerMsg::Connected).await;
+
+        worker
+            .handle(publish("enphase/pv_limit/set", "50", true))
+            .await;
+    }
+
+    #[tokio::test]
+    async fn command_writes_and_republishes() {
+        let server = MockServer::start().await;
+        mount_pv_limit_write(&server, 1).await;
+        let mut worker = worker(&server, Mode::Ha).await;
+        worker.handle(WorkerMsg::Connected).await;
+        worker.client.take();
+
+        worker
+            .handle(publish("enphase/pv_limit/set", "50", false))
+            .await;
+
+        assert!(
+            worker
+                .client
+                .take()
+                .iter()
+                .any(|m| m.topic == "enphase/pv_limit")
         );
     }
 }
