@@ -12,6 +12,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+#[path = "build/describe.rs"]
+mod describe;
+
 /// The prefix used for version tags in Git.
 const VERSION_PREFIX: &str = "enphase-bridge/";
 
@@ -100,16 +103,9 @@ fn expose_commit_info(path: &Path) -> Result<(), Box<dyn core::error::Error>> {
 
     // The describe part may not always be available
     if let Some(describe) = parts.next() {
-        let mut sub_parts = describe.rsplitn(3, '-');
-        sub_parts.next(); // Skip the commit hash part
-        println!(
-            "cargo:rustc-env=CARGO_BUILD_TAG_DISTANCE={}",
-            sub_parts.next().expect("Expected tag distance")
-        );
-        println!(
-            "cargo:rustc-env=CARGO_BUILD_TAG={}",
-            sub_parts.next().expect("Expected the version")
-        );
+        let (tag, distance) = describe::split_describe(describe);
+        println!("cargo:rustc-env=CARGO_BUILD_TAG_DISTANCE={distance}");
+        println!("cargo:rustc-env=CARGO_BUILD_TAG={tag}");
     }
 
     Ok(())
