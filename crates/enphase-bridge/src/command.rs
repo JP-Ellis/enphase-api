@@ -102,6 +102,10 @@ fn switch(text: &str) -> Result<bool, String> {
 /// Returns a log message when the entity takes no commands, the payload is
 /// malformed or out of range, the profile is not offered, or the serial is
 /// unknown.
+#[expect(
+    clippy::rest_pattern_accessible_field,
+    reason = "the remaining fields play no part"
+)]
 pub fn parse(key: &EntityKey, payload: &[u8], ctx: &CommandContext<'_>) -> Result<Command, String> {
     let text = core::str::from_utf8(payload)
         .map_err(|_error| "the payload is not UTF-8".to_owned())?
@@ -336,6 +340,10 @@ impl Command {
     ///
     /// The sources holding the entities this command changes.
     #[must_use]
+    #[expect(
+        clippy::rest_pattern_accessible_field,
+        reason = "the remaining fields play no part"
+    )]
     pub const fn sources(&self) -> &'static [Source] {
         match *self {
             Self::Panels(_) | Self::InverterPower { .. } => &[Source::InverterPower],
@@ -498,27 +506,27 @@ mod tests {
     #[case::export_limit(
         Command::ExportLimit(3000.0),
         "POST", "/ivp/ss/dpel", "dpel-set",
-        json!({"dynamic_pel_settings": {"limit_value_W": 3000.0, "enable": false}})
+        json!({"dynamic_pel_settings": {"limit_value_W": 3000.0_f64, "enable": false}})
     )]
     #[case::pv_limit(
         Command::PvLimit(percent(50)),
         "POST", "/ivp/sc/pvlimit", "dpel-set",
-        json!({"pv_limit_pct": 50, "enable": false})
+        json!({"pv_limit_pct": 50_u8, "enable": false})
     )]
     #[case::pv_enabled(
         Command::PvLimitEnabled(true),
         "POST", "/ivp/sc/pvlimit", "dpel-set",
-        json!({"pv_limit_pct": 100, "enable": true})
+        json!({"pv_limit_pct": 100_u8, "enable": true})
     )]
     #[case::inverter_off(
         Command::InverterPower { serial: SERIAL.to_owned(), on: false },
         "PUT", "/ivp/mod/553648384/mode/power", "set-power-on",
-        json!({"length": 1, "arr": [1]})
+        json!({"length": 1_u8, "arr": [1_u8]})
     )]
     #[case::panels_on(
         Command::Panels(true),
         "PUT", "/ivp/mod/553648384/mode/power", "set-power-on",
-        json!({"length": 1, "arr": [0]})
+        json!({"length": 1_u8, "arr": [0_u8]})
     )]
     #[case::grid_profile(
         Command::GridProfile("AUS_B:1.2".to_owned()),
