@@ -1,28 +1,26 @@
 //! Enphase ↔ MQTT bridge library.
 //!
-//! A thin bridge that exposes an Enphase gateway's controls as Home Assistant
-//! entities over MQTT discovery. The crate holds no pricing or decision logic:
-//! Home Assistant owns those and drives the bridge through MQTT command topics.
+//! The bridge polls one Enphase gateway and publishes every entity on its own
+//! retained MQTT topic, one value per topic. Controls accept commands on
+//! `<prefix>/<entity>/set`. In Home Assistant mode the bridge also publishes MQTT
+//! discovery configs; in generic mode it publishes only the topic tree. The
+//! crate holds no pricing or decision logic: whoever consumes the topics owns
+//! those.
 //!
-//! The modules split into pure data/transform helpers (topic layout, HA
-//! discovery config building, and the command/state payload codec), the
-//! device-facing control seam, and the async MQTT run loop. The binary is a
-//! thin shim over this library.
+//! One entity table drives the topic tree, the state store, command routing and
+//! discovery. [`bridge`] holds the run loop; the binary is a thin shim over it.
 
-#![expect(clippy::pub_use, reason = "Root API re-exports for convenience")]
+#![expect(
+    clippy::pub_use,
+    reason = "Root API re-exports for the integration tests"
+)]
 
 extern crate alloc;
 
-mod cache;
 mod command;
-mod controls;
 mod discovery;
-mod dispatch;
 mod entity;
-mod payload;
-mod reachability;
 mod read;
-mod state;
 mod store;
 #[cfg(test)]
 mod test_support;
@@ -33,11 +31,4 @@ pub mod cli;
 pub mod logging;
 pub mod version;
 
-pub use cache::{Entity, PublishMessage, StateCache};
-pub use controls::{EnphaseControls, EnvoyControls, ExportLimit, GridProfiles, quorum_on, retry};
-pub use discovery::{DiscoveryMessage, discovery_configs, zero_export_discovery_clear};
-pub use dispatch::handle_command;
-pub use payload::{Command, parse_command};
-pub use reachability::{Reachability, classify};
-pub use state::{apply_command, poll_once};
-pub use topics::BridgeTopics;
+pub use read::{ALL_SOURCES, ReadError, enumerate, gateway_info, read};
