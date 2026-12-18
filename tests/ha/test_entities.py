@@ -16,7 +16,7 @@ from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_httpserver import HTTPServer
 
-from conftest import make_jwt
+from conftest import INVERTER_EID, make_jwt
 from custom_components.enphase_control.const import (
     AUTH_TOKEN,
     CONF_AUTH_METHOD,
@@ -208,8 +208,8 @@ async def test_owner_token_raises_repair_not_reauth(
 ) -> None:
     server = mount_envoy(
         status={
-            "/ivp/mod": 403,
-            "/ivp/ss/dpel": 403,
+            f"/ivp/mod/{INVERTER_EID}/mode/power": 401,
+            "/ivp/ss/dpel": 401,
             "/installer/agf/index.json": 403,
         }
     )
@@ -225,10 +225,11 @@ async def test_owner_token_raises_repair_not_reauth(
         assert state.state == STATE_UNAVAILABLE
     pv_state = hass.states.get(_entity_id(hass, "number", "pv_limit"))
     assert pv_state is not None
-    assert pv_state.state != STATE_UNAVAILABLE
-    assert ir.async_get(hass).async_get_issue(
-        DOMAIN, f"installer_token_{entry.entry_id}"
-    )
+    assert pv_state.state == "100"
+    issues = [
+        issue_id for domain, issue_id in ir.async_get(hass).issues if domain == DOMAIN
+    ]
+    assert issues == [f"installer_token_{entry.entry_id}"]
     assert not [
         flow
         for flow in hass.config_entries.flow.async_progress()
