@@ -172,27 +172,8 @@ jobs:
         id: release
         if: steps.gate.outputs.proceed == 'true'
         run: |
-          IFS=$'\t' read -r version manifest < <(
-            cargo metadata --format-version 1 --no-deps \
-              | jq -r --arg c "$CRATE" '.packages[] | select(.name == $c) | [.version, .manifest_path] | @tsv'
-          )
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          changelog="$(dirname "$manifest")/CHANGELOG.md"
-          # The changelog template ends each section with a blank line, which
-          # leaves a new changelog ending in two newlines.
-          if [[ -f $changelog ]]; then
-            printf '%s\n' "$(<"$changelog")" > "$changelog"
-          fi
-          if [[ -z $(git status --porcelain) ]]; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            {
-              cat "$RUNNER_TEMP/summary.md"
-              echo
-              .github/scripts/changelog-section.sh "$changelog" "$version"
-            } > "$RUNNER_TEMP/body.md"
-          fi
+          .github/scripts/describe-release.sh "$CRATE" "$RUNNER_TEMP/summary.md" "$RUNNER_TEMP/body.md" \
+            >> "$GITHUB_OUTPUT"
 
       - name: Open or update the release PR
         if: steps.release.outputs.changed == 'true'
