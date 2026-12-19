@@ -377,7 +377,7 @@ impl<C: MqttClient> Worker<C> {
         }
         let readings = Box::pin(read(&self.gateway, cmd.sources())).await;
         if readings.values.values().all(Result::is_err) {
-            self.store.record_optimistic(cmd.optimistic(&self.serials));
+            self.store.record_optimistic(cmd.optimistic());
         } else if self.store.record(readings) {
             self.publish_discovery().await;
         }
@@ -1160,15 +1160,15 @@ mod tests {
             .iter()
             .rposition(|m| m.topic.starts_with("homeassistant/"));
         assert_eq!(last_discovery.is_some(), discovery);
-        let panels = published
+        let production = published
             .iter()
-            .position(|m| m.topic == "enphase/panels")
-            .expect("panels state is published");
+            .position(|m| m.topic == "enphase/production")
+            .expect("production state is published");
         assert_eq!(
-            published.get(panels).map(|m| m.payload.as_str()),
+            published.get(production).map(|m| m.payload.as_str()),
             Some("ON")
         );
-        assert!(last_discovery.is_none_or(|index| index < panels));
+        assert!(last_discovery.is_none_or(|index| index < production));
         assert!(published.iter().all(|m| m.retain));
     }
 

@@ -142,14 +142,14 @@ mod tests {
     use crate::topics::Topics;
 
     #[rstest]
-    #[case::site_control("enphase/panels/set", Some(EntityKey::Site(SiteKey::Panels)))]
+    #[case::site_control("enphase/production/set", Some(EntityKey::Site(SiteKey::Production)))]
     #[case::inverter_power(
         "enphase/inverter/482212345678/power/set",
         Some(EntityKey::Inverter { serial: "482212345678".into(), key: InverterKey::Power })
     )]
     #[case::sensor("enphase/production_power/set", None)]
-    #[case::not_a_command("enphase/panels", None)]
-    #[case::other_prefix("other/panels/set", None)]
+    #[case::not_a_command("enphase/production", None)]
+    #[case::other_prefix("other/production/set", None)]
     #[case::inverter_output("enphase/inverter/482212345678/output/set", None)]
     fn parse_command_accepts_only_control_set_topics(
         #[case] topic: &str,

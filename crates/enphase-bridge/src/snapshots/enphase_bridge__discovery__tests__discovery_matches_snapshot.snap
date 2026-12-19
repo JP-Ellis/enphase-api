@@ -1,21 +1,22 @@
 ---
 source: crates/enphase-bridge/src/discovery.rs
+assertion_line: 215
 expression: view
 ---
 [
   [
-    "homeassistant/switch/enphase_121212121212/panels/config",
+    "homeassistant/switch/enphase_121212121212/production/config",
     {
       "availability": [
         {
           "topic": "enphase/availability"
         },
         {
-          "topic": "enphase/panels/availability"
+          "topic": "enphase/production/availability"
         }
       ],
       "availability_mode": "all",
-      "command_topic": "enphase/panels/set",
+      "command_topic": "enphase/production/set",
       "device": {
         "identifiers": [
           "enphase_121212121212"
@@ -27,11 +28,11 @@ expression: view
         "serial_number": "121212121212",
         "sw_version": "D8.3.5528"
       },
-      "name": "Panels",
+      "name": "Production",
       "payload_off": "OFF",
       "payload_on": "ON",
-      "state_topic": "enphase/panels",
-      "unique_id": "enphase_121212121212_panels"
+      "state_topic": "enphase/production",
+      "unique_id": "enphase_121212121212_production"
     }
   ],
   [

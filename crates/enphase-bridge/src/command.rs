@@ -12,14 +12,11 @@ use enphase_api::types::{Percent, PowerState};
 use crate::entity::{EntityKey, InverterKey, SiteKey};
 use crate::read::{Gateway, Source, number};
 
-/// Attempts for each inverter inside a [`Command::Panels`] command.
-const PER_INVERTER_ATTEMPTS: u32 = 2;
-
 /// A control change requested over MQTT.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
-    /// Switch every microinverter on or off.
-    Panels(bool),
+    /// Allow or stop production for the whole system.
+    Production(bool),
     /// Turn the export limit on or off.
     ExportLimitEnabled(bool),
     /// Set the export limit in watts.
@@ -111,7 +108,7 @@ pub fn parse(key: &EntityKey, payload: &[u8], ctx: &CommandContext<'_>) -> Resul
         .map_err(|_error| "the payload is not UTF-8".to_owned())?
         .trim();
     match *key {
-        EntityKey::Site(SiteKey::Panels) => switch(text).map(Command::Panels),
+        EntityKey::Site(SiteKey::Production) => switch(text).map(Command::Production),
         EntityKey::Site(SiteKey::ExportLimitEnabled) => {
             switch(text).map(Command::ExportLimitEnabled)
         }
@@ -220,7 +217,8 @@ const fn power_state(on: bool) -> PowerState {
 /// # Errors
 ///
 /// Returns the last attempt's error, including a refusal to enable a limit
-/// the gateway holds no value for and a `Panels` command with no inverters.
+/// the gateway holds no value for and a `Production` command on a gateway
+/// without a production switch.
 pub async fn apply(gateway: &Gateway, command: &Command, attempts: u32) -> anyhow::Result<()> {
     with_retries(attempts, || apply_once(gateway, command)).await
 }
@@ -242,28 +240,13 @@ pub async fn apply(gateway: &Gateway, command: &Command, attempts: u32) -> anyho
 async fn apply_once(gateway: &Gateway, command: &Command) -> anyhow::Result<()> {
     let envoy = &gateway.envoy;
     match *command {
-        Command::Panels(on) => {
-            if gateway.inverters.is_empty() {
-                return Err(match gateway.inverter_list_denied {
-                    Some(ref denied) => anyhow!("no inverters to switch: {denied:?}"),
-                    None => anyhow!("no inverters to switch"),
-                });
-            }
-            let mut first_error = None;
-            for inverter in &gateway.inverters {
-                let outcome = with_retries(PER_INVERTER_ATTEMPTS, || async {
-                    envoy
-                        .inverters()
-                        .set_power(inverter.eid(), power_state(on))
-                        .await
-                        .map_err(anyhow::Error::from)
-                })
-                .await;
-                if let Err(error) = outcome {
-                    first_error.get_or_insert(error);
-                }
-            }
-            first_error.map_or(Ok(()), Err)
+        Command::Production(on) => {
+            let eid = gateway
+                .production_switch
+                .as_ref()
+                .map_err(|error| anyhow!("no production switch: {error:?}"))?;
+            envoy.inverters().set_power(*eid, power_state(on)).await?;
+            Ok(())
         }
         Command::InverterPower { ref serial, on } => {
             let inverter = gateway
@@ -346,7 +329,7 @@ impl Command {
     )]
     pub const fn sources(&self) -> &'static [Source] {
         match *self {
-            Self::Panels(_) | Self::InverterPower { .. } => &[Source::InverterPower],
+            Self::Production(_) | Self::InverterPower { .. } => &[Source::InverterPower],
             Self::ExportLimitEnabled(_) | Self::ExportLimit(_) => &[Source::ExportLimit],
             Self::PvLimitEnabled(_) | Self::PvLimit(_) => &[Source::PvLimit],
             Self::GridProfile(_) => &[Source::GridProfile],
@@ -355,35 +338,20 @@ impl Command {
 
     /// Values to publish when the read-back fails: the commanded state.
     ///
-    /// # Arguments
-    ///
-    /// * `inverter_serials` - Every known microinverter, for `Panels`.
-    ///
     /// # Returns
     ///
     /// The entities this command sets and their payloads.
     #[must_use]
-    pub fn optimistic(&self, inverter_serials: &[String]) -> Vec<(EntityKey, String)> {
-        let inverter_power = |serial: &String, on: bool| {
-            (
+    pub fn optimistic(&self) -> Vec<(EntityKey, String)> {
+        match *self {
+            Self::Production(on) => vec![(EntityKey::Site(SiteKey::Production), on_off(on))],
+            Self::InverterPower { ref serial, on } => vec![(
                 EntityKey::Inverter {
                     serial: serial.clone(),
                     key: InverterKey::Power,
                 },
                 on_off(on),
-            )
-        };
-        match *self {
-            Self::Panels(on) => {
-                let mut values = vec![(EntityKey::Site(SiteKey::Panels), on_off(on))];
-                values.extend(
-                    inverter_serials
-                        .iter()
-                        .map(|serial| inverter_power(serial, on)),
-                );
-                values
-            }
-            Self::InverterPower { ref serial, on } => vec![inverter_power(serial, on)],
+            )],
             Self::ExportLimitEnabled(on) => {
                 vec![(EntityKey::Site(SiteKey::ExportLimitEnabled), on_off(on))]
             }
@@ -437,10 +405,10 @@ mod tests {
     }
 
     #[rstest]
-    #[case::panels_on("panels", "on", Some(Command::Panels(true)))]
-    #[case::panels_zero("panels", "0", Some(Command::Panels(false)))]
-    #[case::panels_trimmed("panels", " True\n", Some(Command::Panels(true)))]
-    #[case::panels_maybe("panels", "maybe", None)]
+    #[case::production_on("production", "on", Some(Command::Production(true)))]
+    #[case::production_zero("production", "0", Some(Command::Production(false)))]
+    #[case::production_trimmed("production", " True\n", Some(Command::Production(true)))]
+    #[case::production_maybe("production", "maybe", None)]
     #[case::export_enabled(
         "export_limit_enabled",
         "OFF",
@@ -563,13 +531,13 @@ mod tests {
     )]
     #[case::inverter_off(
         Command::InverterPower { serial: SERIAL.to_owned(), on: false },
-        "PUT", "/ivp/mod/553648384/mode/power", "set-power-on",
+        "PUT", "/ivp/mod/1090519312/mode/power", "set-power-on",
         json!({"length": 1_u8, "arr": [1_u8]}),
         None
     )]
-    #[case::panels_on(
-        Command::Panels(true),
-        "PUT", "/ivp/mod/553648384/mode/power", "set-power-on",
+    #[case::production_on(
+        Command::Production(true),
+        "PUT", "/ivp/mod/603980032/mode/power", "set-power-on",
         json!({"length": 1_u8, "arr": [0_u8]}),
         None
     )]
@@ -624,7 +592,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn panels_without_an_inverter_list_is_an_error() {
+    async fn production_without_a_device_list_is_an_error() {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/ivp/mod"))
@@ -636,7 +604,7 @@ mod tests {
             .await
             .expect("gateway enumerates");
 
-        let applied = apply(&gateway, &Command::Panels(true), 1).await;
+        let applied = apply(&gateway, &Command::Production(true), 1).await;
 
         assert!(applied.is_err());
     }

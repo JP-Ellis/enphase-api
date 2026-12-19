@@ -11,7 +11,7 @@ use enphase_api::inverters::Inverter;
 use enphase_api::limits::LimitMode;
 use enphase_api::reqwest::StatusCode;
 use enphase_api::telemetry::{Measurements, Source as TelemetrySource, SourceType};
-use enphase_api::types::{MeasurementType, MeterEid, PowerState};
+use enphase_api::types::{DeviceEid, MeasurementType, MeterEid, PowerState};
 
 use tracing::warn;
 
@@ -28,8 +28,11 @@ pub struct Gateway {
     /// [`Gateway::inverter_list_denied`].
     pub inverters: Vec<Inverter>,
     /// Set when the gateway answered 401 or 403 to the inverter list (an owner
-    /// token on an installer-only endpoint), which leaves `panels` unreadable.
+    /// token on an installer-only endpoint).
     pub inverter_list_denied: Option<ReadError>,
+    /// The gateway's own record, which switches production for the whole
+    /// system, or why `production` cannot be read.
+    pub production_switch: Result<DeviceEid, ReadError>,
     /// The net-consumption meter, if the gateway has one.
     pub net_meter: Option<MeterEid>,
 }
@@ -54,7 +57,7 @@ pub enum Source {
     PvLimit,
     /// `grid_profile` and the profile list.
     GridProfile,
-    /// `panels` and every `inverter/<serial>/power`.
+    /// `production` and every `inverter/<serial>/power`.
     InverterPower,
     /// Production, consumption and grid power and energy.
     Production,
@@ -133,12 +136,14 @@ pub async fn gateway_info(envoy: &Envoy) -> anyhow::Result<GatewayInfo> {
     })
 }
 
-/// List the microinverters and find the net-consumption meter.
+/// List the microinverters and find the system production switch and the
+/// net-consumption meter.
 ///
 /// A 401 or 403 on the inverter list is logged and recorded in
-/// `Gateway::inverter_list_denied` with no inverters; a 401 or 403 on the
-/// meter list is logged and leaves `net_meter` unset. Every other error
-/// propagates.
+/// `Gateway::inverter_list_denied` with no inverters. A 401 or 403 on the
+/// production switch, or a device list without one, is logged and recorded in
+/// `Gateway::production_switch`. A 401 or 403 on the meter list is logged and
+/// leaves `net_meter` unset. Every other error propagates.
 ///
 /// # Arguments
 ///
@@ -146,22 +151,23 @@ pub async fn gateway_info(envoy: &Envoy) -> anyhow::Result<GatewayInfo> {
 ///
 /// # Returns
 ///
-/// The gateway with its inverters and net meter.
+/// The gateway with its inverters, production switch and net meter.
 ///
 /// # Errors
 ///
-/// Returns an error when either list fails for any reason other than a 401 or
+/// Returns an error when a lookup fails for any reason other than a 401 or
 /// 403 status, including token-provider failures.
 #[inline]
 pub async fn enumerate(envoy: Envoy) -> anyhow::Result<Gateway> {
     let (inverters, inverter_list_denied) = match envoy.inverters().list().await {
         Ok(inverters) => (inverters, None),
         Err(error) if is_denied_status(&error) => {
-            warn!(%error, "the gateway refused the inverter list; panels will be unavailable");
+            warn!(%error, "the gateway refused the inverter list; inverters will be unavailable");
             (Vec::new(), Some(classify(&error)))
         }
         Err(error) => return Err(error.into()),
     };
+    let production_switch = production_switch(&envoy).await?;
     let meters = match envoy.meters().list().await {
         Ok(meters) => meters,
         Err(error) if is_denied_status(&error) => {
@@ -178,8 +184,42 @@ pub async fn enumerate(envoy: Envoy) -> anyhow::Result<Gateway> {
         envoy,
         inverters,
         inverter_list_denied,
+        production_switch,
         net_meter,
     })
+}
+
+/// Find the gateway record that switches production for the whole system.
+///
+/// # Arguments
+///
+/// * `envoy` - Client for the gateway.
+///
+/// # Returns
+///
+/// The record, [`ReadError::Denied`] after a 401 or 403, or
+/// [`ReadError::Unsupported`] when the device list holds no gateway record.
+///
+/// # Errors
+///
+/// Returns every other lookup failure, including token-provider failures.
+#[expect(
+    clippy::rest_pattern_accessible_field,
+    reason = "conflicts with unneeded_field_pattern"
+)]
+async fn production_switch(envoy: &Envoy) -> anyhow::Result<Result<DeviceEid, ReadError>> {
+    match envoy.inverters().gateway_eid().await {
+        Ok(eid) => Ok(Ok(eid)),
+        Err(error) if is_denied_status(&error) => {
+            warn!(%error, "the gateway refused the device list; production will be unavailable");
+            Ok(Err(classify(&error)))
+        }
+        Err(error @ enphase_api::Error::Decode { .. }) => {
+            warn!(%error, "the gateway lists no production switch; production will be unavailable");
+            Ok(Err(ReadError::Unsupported))
+        }
+        Err(error) => Err(error.into()),
+    }
 }
 
 /// Whether `error` is an HTTP 401 or 403 from the gateway.
@@ -516,9 +556,9 @@ async fn read_grid_profile(envoy: &Envoy) -> Readings {
     out
 }
 
-/// Read every microinverter's power state.
+/// Read the system production switch and every microinverter's power state.
 ///
-/// After the first request that gets no response, the remaining inverters
+/// After the first request that gets no response, the remaining switches
 /// take the same error without a request of their own.
 ///
 /// # Arguments
@@ -527,12 +567,27 @@ async fn read_grid_profile(envoy: &Envoy) -> Readings {
 ///
 /// # Returns
 ///
-/// `panels` and each `inverter/<serial>/power`.
+/// `production` and each `inverter/<serial>/power`.
 async fn read_inverter_power(gateway: &Gateway) -> Readings {
     let mut out = Readings::default();
-    let mut all_on = true;
-    let mut first_error = gateway.inverter_list_denied.clone();
     let mut unreachable: Option<ReadError> = None;
+    let production = match gateway.production_switch {
+        Ok(eid) => match gateway.envoy.inverters().power(eid).await {
+            Ok(state) => {
+                out.answered();
+                Ok(Some(on_off(state == PowerState::On)))
+            }
+            Err(error) => {
+                let classified = out.call_failed(&error);
+                if matches!(classified, ReadError::Unreachable(_)) {
+                    unreachable = Some(classified.clone());
+                }
+                Err(classified)
+            }
+        },
+        Err(ref error) => Err(error.clone()),
+    };
+    out.site(SiteKey::Production, production);
     for inverter in &gateway.inverters {
         if let Some(ref error) = unreachable {
             out.inverter(inverter.serial(), InverterKey::Power, Err(error.clone()));
@@ -541,7 +596,6 @@ async fn read_inverter_power(gateway: &Gateway) -> Readings {
         match gateway.envoy.inverters().power(inverter.eid()).await {
             Ok(state) => {
                 out.answered();
-                all_on &= state == PowerState::On;
                 out.inverter(
                     inverter.serial(),
                     InverterKey::Power,
@@ -553,16 +607,10 @@ async fn read_inverter_power(gateway: &Gateway) -> Readings {
                 if matches!(classified, ReadError::Unreachable(_)) {
                     unreachable = Some(classified.clone());
                 }
-                first_error.get_or_insert_with(|| classified.clone());
                 out.inverter(inverter.serial(), InverterKey::Power, Err(classified));
             }
         }
     }
-    let panels = match first_error {
-        Some(error) => Err(error),
-        None => Ok(Some(on_off(all_on && !gateway.inverters.is_empty()))),
-    };
-    out.site(SiteKey::Panels, panels);
     out
 }
 
@@ -788,6 +836,7 @@ mod tests {
             envoy,
             inverters: Vec::new(),
             inverter_list_denied: None,
+            production_switch: Err(ReadError::Unsupported),
             net_meter: None,
         }
     }
@@ -812,7 +861,7 @@ mod tests {
 
         let serial = "482212345678".to_owned();
         let expected = [
-            (site(SiteKey::Panels), value("ON")),
+            (site(SiteKey::Production), value("ON")),
             (
                 EntityKey::Inverter {
                     serial: serial.clone(),
@@ -1044,7 +1093,7 @@ mod tests {
             assert_eq!(gateway.inverters.len(), 0);
             let readings = Box::pin(read(&gateway, &[Source::InverterPower])).await;
             assert!(matches!(
-                readings.values.get(&site(SiteKey::Panels)),
+                readings.values.get(&site(SiteKey::Production)),
                 Some(Err(ReadError::Denied(_)))
             ));
         } else {

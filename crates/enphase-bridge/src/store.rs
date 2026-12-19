@@ -427,6 +427,7 @@ mod tests {
             envoy,
             inverters: Vec::new(),
             inverter_list_denied: Some(ReadError::Denied("403".into())),
+            production_switch: Err(ReadError::Denied("403".into())),
             net_meter: None,
         }
     }
