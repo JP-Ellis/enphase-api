@@ -8,11 +8,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::envoy::{Body, Envoy, PathSpec, RequestSpec};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::types::{DeviceEid, PowerState};
 
-/// Record that switches every inverter at once.
-const GATEWAY_EID: u32 = 603_980_032;
+/// Path of the module list.
+const DEVICE_LIST: &str = "/ivp/mod";
 
 // MARK: Accessor
 
@@ -40,10 +40,7 @@ impl Inverters {
     /// cannot be made.
     #[inline]
     pub async fn list(&self) -> Result<Vec<Inverter>> {
-        let devices: DeviceList = self
-            .envoy
-            .execute_json(RequestSpec::new(Method::GET, PathSpec::Raw("/ivp/mod")))
-            .await?;
+        let devices: DeviceList = self.get_raw(DEVICE_LIST).await?;
         Ok(devices
             .devlist
             .into_iter()
@@ -126,21 +123,61 @@ impl Inverters {
         self.envoy.execute(spec).await.map(drop)
     }
 
-    /// Read the power state of the gateway record that controls every inverter.
+    /// Find the gateway's own record in the module list (`GET /ivp/mod`,
+    /// the `dev_eid` of the `emu` entry).
     ///
-    /// Firmware D8.3.5528 answers 401 to an owner token; this needs an installer token.
+    /// Passing this identifier to [`Inverters::power`] and
+    /// [`Inverters::set_power`] reads and switches production for the whole
+    /// system. That switch overrides each inverter's own state without
+    /// changing it.
+    ///
+    /// # Returns
+    ///
+    /// The identifier that controls every inverter at once.
     ///
     /// # Errors
     ///
-    /// As [`Inverters::power`].
+    /// Returns [`Error::Status`](crate::Error::Status) for a non-success
+    /// status, [`Error::Decode`](crate::Error::Decode) if the body is not a
+    /// device list or lists no gateway, and a transport or authentication
+    /// error if the request cannot be made.
     #[inline]
-    pub async fn all_power(&self) -> Result<PowerState> {
-        self.power(DeviceEid::from(GATEWAY_EID)).await
+    pub async fn gateway_eid(&self) -> Result<DeviceEid> {
+        let devices: DeviceList = self.get_raw(DEVICE_LIST).await?;
+        devices
+            .devlist
+            .into_iter()
+            .map(|entry| entry.id)
+            .find(|id| id.devtype.as_deref() == Some("emu"))
+            .and_then(|id| id.dev_eid)
+            .map(DeviceEid::from)
+            .ok_or_else(|| Error::Decode {
+                path: DEVICE_LIST.to_owned(),
+                source: "the device list has no gateway (emu) entry".into(),
+            })
     }
 
-    /// Switch every inverter on or off.
+    /// Read whether the whole system is allowed to produce.
     ///
-    /// Firmware D8.3.5528 answers 401 to an owner token; this needs an installer token.
+    /// Looks up [`Inverters::gateway_eid`] on every call. Firmware D8.3.5528
+    /// answers 401 to an owner token; this needs an installer token.
+    ///
+    /// # Returns
+    ///
+    /// [`PowerState::Off`] when production is forced off system-wide.
+    ///
+    /// # Errors
+    ///
+    /// As [`Inverters::gateway_eid`] and [`Inverters::power`].
+    #[inline]
+    pub async fn all_power(&self) -> Result<PowerState> {
+        self.power(self.gateway_eid().await?).await
+    }
+
+    /// Allow or stop production for the whole system.
+    ///
+    /// Looks up [`Inverters::gateway_eid`] on every call. Firmware D8.3.5528
+    /// answers 401 to an owner token; this needs an installer token.
     ///
     /// # Arguments
     ///
@@ -148,10 +185,10 @@ impl Inverters {
     ///
     /// # Errors
     ///
-    /// As [`Inverters::set_power`].
+    /// As [`Inverters::gateway_eid`] and [`Inverters::set_power`].
     #[inline]
     pub async fn set_all_power(&self, state: PowerState) -> Result<()> {
-        self.set_power(DeviceEid::from(GATEWAY_EID), state).await
+        self.set_power(self.gateway_eid().await?, state).await
     }
 
     /// Fetch `path` with a `GET` and decode the JSON response.
@@ -265,7 +302,9 @@ struct DeviceId {
     devtype: Option<String>,
     /// Serial number.
     serialnum: Option<String>,
-    /// Control identifier.
+    /// Device identifier; the power endpoint takes this for the gateway.
+    dev_eid: Option<u32>,
+    /// Control identifier; the power endpoint takes this for an inverter.
     ctrl_eid: Option<u32>,
 }
 
@@ -475,8 +514,30 @@ mod tests {
         let inverter = inverters.first().expect("one inverter");
         assert_eq!(
             (inverter.serial(), inverter.eid()),
-            ("482212345678", DeviceEid::from(553_648_384))
+            ("482212345678", DeviceEid::from(1_090_519_312))
         );
+    }
+
+    #[rstest]
+    #[case::listed(
+        fixture_response("envoy", "mod-devlist"),
+        Some(DeviceEid::from(603_980_032))
+    )]
+    #[case::not_listed(
+        ResponseTemplate::new(200).set_body_string(r#"{"devlist":[]}"#),
+        None
+    )]
+    #[tokio::test]
+    async fn gateway_eid_is_the_emu_device_eid(
+        #[case] response: ResponseTemplate,
+        #[case] expected: Option<DeviceEid>,
+    ) {
+        let server = MockServer::start().await;
+        mount_get(&server, "/ivp/mod", response).await;
+
+        let eid = test_envoy(&server).inverters().gateway_eid().await;
+
+        assert_eq!(eid.ok(), expected);
     }
 
     #[rstest]
@@ -529,6 +590,12 @@ mod tests {
     #[tokio::test]
     async fn all_power_uses_gateway_record() {
         let server = MockServer::start().await;
+        mount_get(
+            &server,
+            "/ivp/mod",
+            fixture_response("envoy", "mod-devlist"),
+        )
+        .await;
         mount_get(
             &server,
             "/ivp/mod/603980032/mode/power",

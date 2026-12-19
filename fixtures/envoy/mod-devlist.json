@@ -2,5 +2,5 @@
   "name": "mod-devlist",
   "status_code": 200,
   "headers": ["HTTP/1.1 200 OK\r", "Content-Type: application/json\r", "\r"],
-  "body": "{\"devlist\":[{\"id\":{\"devtype\":\"pcu\",\"serialnum\":\"482212345678\",\"ctrl_eid\":553648384}},{\"id\":{\"devtype\":\"meter\",\"serialnum\":\"122212345678EIM1\",\"ctrl_eid\":704643328}}]}"
+  "body": "{\"devlist\":[{\"id\":{\"devtype\":\"pcu\",\"dev_eid\":553648384,\"ctrl_eid\":1090519312,\"devidx\":1,\"partnum\":\"800-01127-r02\",\"serialnum\":\"482212345678\"}},{\"id\":{\"devtype\":\"emu\",\"dev_eid\":603980032,\"ctrl_eid\":1140850960,\"devidx\":2,\"partnum\":\"800-00654-r08\",\"serialnum\":\"122212345678\"}},{\"id\":{\"devtype\":\"eim\",\"dev_eid\":704643328,\"ctrl_eid\":0,\"devidx\":0,\"partnum\":\"800-00654-r08\",\"serialnum\":\"122212345678EIM1\"}}],\"count\":3}"
 }
