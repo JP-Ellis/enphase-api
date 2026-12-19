@@ -123,12 +123,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Current API Coverage
 
-| Accessor         | Methods                                                                   |
-| ---------------- | ------------------------------------------------------------------------- |
-| `system()`       | `inventory()`                                                             |
-| `inverters()`    | `list()`, `power()`, `set_power()`, `all_power()`, `set_all_power()`      |
-| `limits()`       | `export_limit()`, `set_export_limit()`                                    |
-| `grid_profile()` | `list()`, `select()`, `upload()`                                          |
+| Accessor         | Methods                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| `system()`       | `inventory()`                                                                         |
+| `inverters()`    | `list()`, `power()`, `set_power()`, `gateway_eid()`, `all_power()`, `set_all_power()` |
+| `limits()`       | `export_limit()`, `set_export_limit()`                                                |
+| `grid_profile()` | `list()`, `select()`, `upload()`                                                      |
 
 `Envoy::get_json`, `get_text`, `send_json` and `send_text` reach endpoints that have no wrapper yet, with authentication and session handling applied.
 
