@@ -475,6 +475,11 @@ async fn read_pv_limit(envoy: &Envoy) -> Readings {
 
 /// Read the grid profile.
 ///
+/// `grid_profile` is published as the selected profile's `profile_id`, the
+/// form the options list and the select command use. Gateways name the
+/// selection in `selected_profile_id` either by that id or by the profile's
+/// `uuid`, so it is matched against both.
+///
 /// # Arguments
 ///
 /// * `envoy` - Client for the gateway.
@@ -487,7 +492,17 @@ async fn read_grid_profile(envoy: &Envoy) -> Readings {
     match envoy.grid_profile().list().await {
         Ok(index) => {
             out.answered();
-            out.site(SiteKey::GridProfile, Ok(index.selected_profile_id));
+            let selected = index.selected_profile_id.as_deref().and_then(|wanted| {
+                index
+                    .profiles
+                    .iter()
+                    .find(|profile| {
+                        profile.profile_id.as_deref() == Some(wanted)
+                            || profile.uuid.as_deref() == Some(wanted)
+                    })
+                    .and_then(|profile| profile.profile_id.clone())
+            });
+            out.site(SiteKey::GridProfile, Ok(selected));
             out.grid_profiles = Some(
                 index
                     .profiles
@@ -853,6 +868,44 @@ mod tests {
             Some(Err(ReadError::Unsupported))
         );
         assert_eq!(get(SiteKey::GridPower), Some(Err(ReadError::Unsupported)));
+    }
+
+    #[rstest]
+    #[case::selected_by_uuid("65ee7b6d9a14be0071600b51", Some("AUS_A:1.3.9"))]
+    #[case::selected_by_profile_id("AUS_A:1.3.9", Some("AUS_A:1.3.9"))]
+    #[case::selected_profile_not_listed("0123456789abcdef01234567", None)]
+    #[tokio::test]
+    async fn grid_profile_is_published_as_a_profile_id(
+        #[case] selected_profile_id: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let server = MockServer::start().await;
+        let body = serde_json::json!({
+            "selected_profile": "AUS_A:1.3.9",
+            "selected_profile_id": selected_profile_id,
+            "profiles": [
+                {"profile_id": "UK:1.2.10", "uuid": "5f1502420508ca60028f5b74"},
+                {"profile_id": "AUS_A:1.3.9", "uuid": "65ee7b6d9a14be0071600b51"},
+            ],
+        });
+        mount_get(
+            &server,
+            "/installer/agf/index.json",
+            ResponseTemplate::new(200).set_body_json(body),
+        )
+        .await;
+        let gateway = bare_gateway(envoy_for(&server));
+
+        let readings = Box::pin(read(&gateway, &[Source::GridProfile])).await;
+
+        assert_eq!(
+            readings.values.get(&site(SiteKey::GridProfile)).cloned(),
+            Some(Ok(expected.map(str::to_owned)))
+        );
+        assert_eq!(
+            readings.grid_profiles,
+            Some(vec!["UK:1.2.10".to_owned(), "AUS_A:1.3.9".to_owned()])
+        );
     }
 
     #[tokio::test]
