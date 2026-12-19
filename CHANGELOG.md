@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 <!-- markdownlint-disable -->
+## [2.1.0](https://github.com/JP-Ellis/enphase-api/compare/v2.0.0...v2.1.0) - _2026-12-19_
+
+### 🚀 Features
+
+-   _(inverters)_ Read the gateway's eid from the device list
+
+### ⚙️ Miscellaneous Tasks
+
+-   Keep sub-crate and tooling commits out of the library changelog
+
+
 ## [2.0.0](https://github.com/JP-Ellis/enphase-api/compare/v1.0.0...v2.0.0) - _2026-12-18_
 
 ### 🚀 Features
