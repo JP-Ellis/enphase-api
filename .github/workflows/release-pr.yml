@@ -177,6 +177,12 @@ jobs:
               | jq -r --arg c "$CRATE" '.packages[] | select(.name == $c) | [.version, .manifest_path] | @tsv'
           )
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          changelog="$(dirname "$manifest")/CHANGELOG.md"
+          # The changelog template ends each section with a blank line, which
+          # leaves a new changelog ending in two newlines.
+          if [[ -f $changelog ]]; then
+            printf '%s\n' "$(<"$changelog")" > "$changelog"
+          fi
           if [[ -z $(git status --porcelain) ]]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
@@ -184,7 +190,7 @@ jobs:
             {
               cat "$RUNNER_TEMP/summary.md"
               echo
-              .github/scripts/changelog-section.sh "$(dirname "$manifest")/CHANGELOG.md" "$version"
+              .github/scripts/changelog-section.sh "$changelog" "$version"
             } > "$RUNNER_TEMP/body.md"
           fi
 
