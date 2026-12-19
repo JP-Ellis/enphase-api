@@ -8,7 +8,8 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 const FIXTURE_SET: &[(&str, &str)] = &[
     ("/info", "info"),
     ("/ivp/mod", "mod-devlist"),
-    ("/ivp/mod/553648384/mode/power", "get-power"),
+    ("/ivp/mod/1090519312/mode/power", "get-power"),
+    ("/ivp/mod/603980032/mode/power", "get-power"),
     ("/ivp/ss/dpel", "dpel-get"),
     ("/ivp/sc/pvlimit", "pvlimit"),
     ("/installer/agf/index.json", "agf-index"),

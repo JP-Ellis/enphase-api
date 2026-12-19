@@ -7,8 +7,8 @@
 /// A site-level entity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SiteKey {
-    /// Panels on/off switch.
-    Panels,
+    /// System-wide production switch.
+    Production,
     /// Whether the export limit is enforced.
     ExportLimitEnabled,
     /// Export limit in watts.
@@ -40,7 +40,7 @@ pub enum SiteKey {
 impl SiteKey {
     /// Every site key in table order.
     const ALL: [Self; 14] = [
-        Self::Panels,
+        Self::Production,
         Self::ExportLimitEnabled,
         Self::ExportLimit,
         Self::PvLimitEnabled,
@@ -63,7 +63,7 @@ impl SiteKey {
     /// The path segment for this key.
     const fn segment(self) -> &'static str {
         match self {
-            Self::Panels => "panels",
+            Self::Production => "production",
             Self::ExportLimitEnabled => "export_limit_enabled",
             Self::ExportLimit => "export_limit",
             Self::PvLimitEnabled => "pv_limit_enabled",
@@ -87,7 +87,7 @@ impl SiteKey {
     /// The display name for this key.
     const fn name(self) -> &'static str {
         match self {
-            Self::Panels => "Panels",
+            Self::Production => "Production",
             Self::ExportLimitEnabled => "Export limit enabled",
             Self::ExportLimit => "Export limit",
             Self::PvLimitEnabled => "PV limit enabled",
@@ -133,7 +133,7 @@ impl EntityKey {
     ///
     /// # Returns
     ///
-    /// For example `panels` or `inverter/<serial>/power`.
+    /// For example `production` or `inverter/<serial>/power`.
     #[must_use]
     pub fn path(&self) -> String {
         match *self {
@@ -194,7 +194,7 @@ impl EntityKey {
         match *self {
             Self::Site(site) => matches!(
                 site,
-                SiteKey::Panels
+                SiteKey::Production
                     | SiteKey::ExportLimitEnabled
                     | SiteKey::ExportLimit
                     | SiteKey::PvLimitEnabled
@@ -285,7 +285,7 @@ const ENERGY: Kind = Kind::Sensor {
 /// The kind for that key.
 fn site_kind(site: SiteKey, export_limit_max: f64) -> Kind {
     match site {
-        SiteKey::Panels | SiteKey::ExportLimitEnabled | SiteKey::PvLimitEnabled => Kind::Switch,
+        SiteKey::Production | SiteKey::ExportLimitEnabled | SiteKey::PvLimitEnabled => Kind::Switch,
         SiteKey::ExportLimit => Kind::Number {
             min: 0.0,
             max: export_limit_max,
@@ -401,7 +401,7 @@ mod tests {
         "inverter/x/output",
         Some(EntityKey::Inverter { serial: "x".into(), key: InverterKey::Output })
     )]
-    #[case::site_panels("panels", Some(EntityKey::Site(SiteKey::Panels)))]
+    #[case::site_production("production", Some(EntityKey::Site(SiteKey::Production)))]
     fn from_path_matches_exactly(#[case] path: &str, #[case] expected: Option<EntityKey>) {
         assert_eq!(EntityKey::from_path(path), expected);
     }
