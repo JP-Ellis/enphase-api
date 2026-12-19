@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- markdownlint-disable -->
 
+## [1.1.0](https://github.com/JP-Ellis/enphase-api/compare/enphase-bridge/v1.0.0...enphase-bridge/v1.1.0) - _2026-12-19_
+
+### 🚀 Features
+
+-   _(bridge)_ [**breaking**] Replace the panels switch with a system production switch
+
+### 🐛 Bug Fixes
+
+-   _(bridge)_ Publish the grid profile as its profile id
+
+### 📦 enphase-api
+
+-   _(enphase-api)_ Release v2.1.0
+
+
 ## [1.0.0](https://github.com/JP-Ellis/enphase-api/releases/tag/enphase-bridge/v1.0.0) - _2026-12-19_
 
 ### 🚀 Features
