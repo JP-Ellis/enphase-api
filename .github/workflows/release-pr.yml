@@ -26,13 +26,13 @@ jobs:
     steps:
       - name: Generate GitHub App token
         id: app-token
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e  # v3.5.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           token: ${{ steps.app-token.outputs.token }}
@@ -46,7 +46,7 @@ jobs:
           git config user.email "$(gh api "/users/${APP_SLUG}[bot]" --jq .id)+${APP_SLUG}[bot]@users.noreply.github.com"
 
       - name: Install Rust
-        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410  # v2.0.2
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           cache: false
 
@@ -74,13 +74,13 @@ jobs:
     steps:
       - name: Generate GitHub App token
         id: app-token
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e  # v3.5.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           token: ${{ steps.app-token.outputs.token }}
@@ -149,14 +149,14 @@ jobs:
 
       - name: Install Rust
         if: steps.gate.outputs.proceed == 'true'
-        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410  # v2.0.2
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           cache: false
 
       # Keep release-plz in sync with mise.toml.
       - name: Install release-plz
         if: steps.gate.outputs.proceed == 'true'
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02  # v2.91.1
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: release-plz@0.5.0,cargo-semver-checks
 
@@ -177,14 +177,14 @@ jobs:
 
       - name: Open or update the release PR
         if: steps.release.outputs.changed == 'true'
-        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03  # v8.1.4
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ steps.app-token.outputs.token }}
           branch: ${{ env.BRANCH }}
           base: main
           draft: true
-          title: 'chore(${{ matrix.crate }}): release v${{ steps.release.outputs.version }}'
-          commit-message: 'chore(${{ matrix.crate }}): release v${{ steps.release.outputs.version }}'
+          title: "chore(${{ matrix.crate }}): release v${{ steps.release.outputs.version }}"
+          commit-message: "chore(${{ matrix.crate }}): release v${{ steps.release.outputs.version }}"
           body-path: ${{ runner.temp }}/body.md
           author: ${{ steps.bot.outputs.author }}
           committer: ${{ steps.bot.outputs.author }}

@@ -58,7 +58,8 @@ jobs:
   # Run 'dist plan' (or host) to determine what tasks we need to do
   plan:
     # hand edit: drafts and other PRs skip the build.
-    if: github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.head_ref ==
+    if:
+      github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.head_ref ==
       'release/enphase-bridge')
     runs-on: ubuntu-26.04
     outputs:
@@ -77,7 +78,8 @@ jobs:
         # we specify bash to get pipefail; it guards against the `curl` command
         # failing. otherwise `sh` won't catch that `curl` returned non-0
         shell: bash
-        run: curl --proto '=https' --tlsv1.2 -LsSf https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/cargo-dist-installer.sh
+        run:
+          curl --proto '=https' --tlsv1.2 -LsSf https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/cargo-dist-installer.sh
           | sh
       - name: Cache dist
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
