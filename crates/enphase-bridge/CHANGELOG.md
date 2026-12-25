@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- markdownlint-disable -->
 
+## [1.1.1](https://github.com/JP-Ellis/enphase-api/compare/enphase-bridge/v1.1.0...enphase-bridge/v1.1.1) - _2026-12-25_
+
+### ⚙️ Miscellaneous Tasks
+
+-   Give every `must_use` a reason
+
+
 ## [1.1.0](https://github.com/JP-Ellis/enphase-api/compare/enphase-bridge/v1.0.0...enphase-bridge/v1.1.0) - _2026-12-19_
 
 ### 🚀 Features
