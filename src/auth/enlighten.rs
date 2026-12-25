@@ -68,7 +68,7 @@ impl Enlighten {
         reason = "the default URLs are constants that parse"
     )]
     #[inline]
-    #[must_use]
+    #[must_use = "constructing an `Enlighten` has no effect unless it is used"]
     pub fn new(
         username: impl Into<String>,
         password: impl Into<String>,
@@ -86,7 +86,7 @@ impl Enlighten {
 
     /// Use different base URLs for the Enlighten and Entrez services.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated provider; the original is consumed"]
     pub fn with_urls(mut self, enlighten: Url, entrez: Url) -> Self {
         self.login_base = enlighten;
         self.token_base = entrez;
@@ -95,7 +95,7 @@ impl Enlighten {
 
     /// Use a custom HTTP client.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated provider; the original is consumed"]
     pub fn with_http_client(mut self, client: Client) -> Self {
         self.client = client;
         self

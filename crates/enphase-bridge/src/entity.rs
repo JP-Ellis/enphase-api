@@ -134,7 +134,7 @@ impl EntityKey {
     /// # Returns
     ///
     /// For example `production` or `inverter/<serial>/power`.
-    #[must_use]
+    #[must_use = "returns the topic path without side effects"]
     pub fn path(&self) -> String {
         match *self {
             Self::Site(site) => site.segment().to_owned(),
@@ -157,7 +157,7 @@ impl EntityKey {
     /// # Returns
     ///
     /// The key, or `None` when `path` matches no entity exactly.
-    #[must_use]
+    #[must_use = "returns the parsed key, or `None` if no entity matches"]
     pub fn from_path(path: &str) -> Option<Self> {
         if let Some(rest) = path.strip_prefix("inverter/") {
             let (serial, leaf) = rest.split_once('/')?;
@@ -185,7 +185,7 @@ impl EntityKey {
     /// # Returns
     ///
     /// `true` for switches, numbers and the select.
-    #[must_use]
+    #[must_use = "only reports whether the entity accepts commands"]
     #[expect(
         clippy::rest_pattern_accessible_field,
         reason = "the serial plays no part"
@@ -318,7 +318,7 @@ fn site_kind(site: SiteKey, export_limit_max: f64) -> Kind {
 /// # Returns
 ///
 /// Site rows in [`SiteKey`] order, then Power and Output per serial.
-#[must_use]
+#[must_use = "returns the entity table; nothing is registered or published"]
 pub fn entities(inverter_serials: &[String], export_limit_max: f64) -> Vec<EntitySpec> {
     let mut specs: Vec<EntitySpec> = SiteKey::ALL
         .into_iter()

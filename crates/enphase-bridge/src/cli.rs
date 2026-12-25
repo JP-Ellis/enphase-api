@@ -203,7 +203,7 @@ impl Args {
     ///
     /// The validated arguments; exits the process on a usage error.
     #[inline]
-    #[must_use]
+    #[must_use = "dropping the result discards the parsed command line"]
     pub fn parse_validated() -> Self {
         Self::try_parse_validated_from(std::env::args_os()).unwrap_or_else(|err| err.exit())
     }

@@ -24,7 +24,7 @@ const UPLOAD_FILE_NAME: &str = "grid_profile.json";
 
 /// Grid profile endpoints, created by [`Envoy::grid_profile`].
 #[derive(Clone, Debug)]
-#[must_use]
+#[must_use = "dropping `GridProfile` sends nothing; call an endpoint method on it"]
 pub struct GridProfile {
     /// Gateway the requests go to.
     envoy: Envoy,
@@ -286,7 +286,7 @@ pub struct ProfilePolicy {
 
 /// Which profile and language [`GridProfile::details`] reads.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
-#[must_use]
+#[must_use = "dropping a `DetailsQuery` discards its profile and language choice"]
 pub struct DetailsQuery {
     /// Profile id; the selected profile when unset.
     profile: Option<String>,

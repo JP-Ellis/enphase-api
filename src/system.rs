@@ -17,7 +17,7 @@ const TARIFF_PATH: &str = "/admin/lib/tariff.json";
 
 /// Gateway-wide endpoints, created by [`Envoy::system`].
 #[derive(Clone, Debug)]
-#[must_use]
+#[must_use = "a `System` sends no request until one of its methods is called"]
 pub struct System {
     /// Gateway the requests go to.
     envoy: Envoy,
@@ -490,7 +490,7 @@ impl InventoryQuery {
     /// A query for the default inventory: no deleted devices, no extended
     /// flags.
     #[inline]
-    #[must_use]
+    #[must_use = "constructing an `InventoryQuery` has no effect unless it is used"]
     pub const fn new() -> Self {
         Self {
             deep: false,
@@ -500,7 +500,7 @@ impl InventoryQuery {
 
     /// Set whether to ask for the extended `device_status` flags.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated query; the original is consumed"]
     pub const fn with_deep(mut self, deep: bool) -> Self {
         self.deep = deep;
         self
@@ -508,7 +508,7 @@ impl InventoryQuery {
 
     /// Set whether to include deleted devices.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated query; the original is consumed"]
     pub const fn with_deleted(mut self, deleted: bool) -> Self {
         self.deleted = deleted;
         self
@@ -576,7 +576,7 @@ impl InventoryDevice {
     /// `envoy.cond_flags.pcu_ctrl.pwrgenoffbycmd`. Prefer this to the
     /// power-state read, which can lag the power-line network.
     #[inline]
-    #[must_use]
+    #[must_use = "returns whether the device was switched off without side effects"]
     pub fn is_forced_off(&self) -> bool {
         self.device_status
             .iter()
@@ -814,49 +814,49 @@ pub struct Tariff {
 impl Tariff {
     /// Currency of the rates.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the currency of the rates without side effects"]
     pub const fn currency(&self) -> Option<&Currency> {
         self.currency.as_ref()
     }
 
     /// Undocumented `logger` field.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the `logger` field without side effects"]
     pub fn logger(&self) -> Option<&str> {
         self.logger.as_deref()
     }
 
     /// Battery settings.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the battery settings without side effects"]
     pub const fn storage_settings(&self) -> Option<&StorageSettings> {
         self.storage_settings.as_ref()
     }
 
     /// Single-rate import and export prices.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the single-rate prices without side effects"]
     pub const fn single_rate(&self) -> Option<&SingleRate> {
         self.single_rate.as_ref()
     }
 
     /// Seasonal import rates, as received.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the seasonal import rates without side effects"]
     pub fn seasons(&self) -> Option<&[Value]> {
         self.seasons.as_deref()
     }
 
     /// Seasonal export rates, as received.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the seasonal export rates without side effects"]
     pub fn seasons_sell(&self) -> Option<&[Value]> {
         self.seasons_sell.as_deref()
     }
 
     /// Set the currency of the rates.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated tariff; the original is consumed"]
     pub fn with_currency(mut self, currency: Currency) -> Self {
         self.currency = Some(currency);
         self
@@ -864,7 +864,7 @@ impl Tariff {
 
     /// Set the `logger` field.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated tariff; the original is consumed"]
     pub fn with_logger(mut self, logger: impl Into<String>) -> Self {
         self.logger = Some(logger.into());
         self
@@ -872,7 +872,7 @@ impl Tariff {
 
     /// Set the battery settings.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated tariff; the original is consumed"]
     pub fn with_storage_settings(mut self, settings: StorageSettings) -> Self {
         self.storage_settings = Some(settings);
         self
@@ -880,7 +880,7 @@ impl Tariff {
 
     /// Set the single-rate prices.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated tariff; the original is consumed"]
     pub fn with_single_rate(mut self, rate: SingleRate) -> Self {
         self.single_rate = Some(rate);
         self
@@ -888,7 +888,7 @@ impl Tariff {
 
     /// Set the seasonal import rates.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated tariff; the original is consumed"]
     pub fn with_seasons(mut self, seasons: Vec<Value>) -> Self {
         self.seasons = Some(seasons);
         self
@@ -896,7 +896,7 @@ impl Tariff {
 
     /// Set the seasonal export rates.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated tariff; the original is consumed"]
     pub fn with_seasons_sell(mut self, seasons: Vec<Value>) -> Self {
         self.seasons_sell = Some(seasons);
         self
@@ -917,14 +917,14 @@ pub struct Currency {
 impl Currency {
     /// The ISO 4217 code, such as `GBP`.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the ISO 4217 code without side effects"]
     pub fn code(&self) -> Option<&str> {
         self.code.as_deref()
     }
 
     /// Set the ISO 4217 code.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated currency; the original is consumed"]
     pub fn with_code(mut self, code: impl Into<String>) -> Self {
         self.code = Some(code.into());
         self
@@ -957,42 +957,42 @@ pub struct StorageSettings {
 impl StorageSettings {
     /// How the battery is used.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the battery mode without side effects"]
     pub const fn mode(&self) -> Option<&StorageMode> {
         self.mode.as_ref()
     }
 
     /// Undocumented refinement of [`StorageSettings::mode`].
     #[inline]
-    #[must_use]
+    #[must_use = "returns the mode refinement without side effects"]
     pub fn operation_mode_sub_type(&self) -> Option<&str> {
         self.operation_mode_sub_type.as_deref()
     }
 
     /// State of charge kept for backup, in percent.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the backup state of charge without side effects"]
     pub const fn reserved_soc(&self) -> Option<f64> {
         self.reserved_soc
     }
 
     /// State of charge deemed very low, in percent.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the very low state of charge without side effects"]
     pub const fn very_low_soc(&self) -> Option<u8> {
         self.very_low_soc
     }
 
     /// Whether the battery may charge from the grid.
     #[inline]
-    #[must_use]
+    #[must_use = "returns whether grid charging is allowed without side effects"]
     pub const fn charge_from_grid(&self) -> Option<bool> {
         self.charge_from_grid
     }
 
     /// Set how the battery is used.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated settings; the original is consumed"]
     pub fn with_mode(mut self, mode: StorageMode) -> Self {
         self.mode = Some(mode);
         self
@@ -1000,7 +1000,7 @@ impl StorageSettings {
 
     /// Set the refinement of the mode.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated settings; the original is consumed"]
     pub fn with_operation_mode_sub_type(mut self, sub_type: impl Into<String>) -> Self {
         self.operation_mode_sub_type = Some(sub_type.into());
         self
@@ -1008,7 +1008,7 @@ impl StorageSettings {
 
     /// Set the state of charge kept for backup, in percent.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated settings; the original is consumed"]
     pub const fn with_reserved_soc(mut self, soc: f64) -> Self {
         self.reserved_soc = Some(soc);
         self
@@ -1016,7 +1016,7 @@ impl StorageSettings {
 
     /// Set the state of charge deemed very low, in percent.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated settings; the original is consumed"]
     pub const fn with_very_low_soc(mut self, soc: u8) -> Self {
         self.very_low_soc = Some(soc);
         self
@@ -1024,7 +1024,7 @@ impl StorageSettings {
 
     /// Set whether the battery may charge from the grid.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated settings; the original is consumed"]
     pub const fn with_charge_from_grid(mut self, allowed: bool) -> Self {
         self.charge_from_grid = Some(allowed);
         self
@@ -1048,21 +1048,21 @@ pub struct SingleRate {
 impl SingleRate {
     /// Import price per kWh.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the import price without side effects"]
     pub const fn rate(&self) -> Option<f64> {
         self.rate
     }
 
     /// Export price per kWh.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the export price without side effects"]
     pub const fn sell(&self) -> Option<f64> {
         self.sell
     }
 
     /// Set the import price per kWh.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated rate; the original is consumed"]
     pub const fn with_rate(mut self, price: f64) -> Self {
         self.rate = Some(price);
         self
@@ -1070,7 +1070,7 @@ impl SingleRate {
 
     /// Set the export price per kWh.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated rate; the original is consumed"]
     pub const fn with_sell(mut self, price: f64) -> Self {
         self.sell = Some(price);
         self

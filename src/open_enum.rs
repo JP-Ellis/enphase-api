@@ -30,7 +30,7 @@ macro_rules! open_enum {
         impl $name {
             /// The value as it appears on the wire.
             #[inline]
-            #[must_use]
+            #[must_use = "returns the wire string without side effects"]
             pub fn as_str(&self) -> &str {
                 match self {
                     $(Self::$variant => $wire,)+

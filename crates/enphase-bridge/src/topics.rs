@@ -22,7 +22,7 @@ impl Topics {
     /// # Returns
     ///
     /// A [`Topics`] rooted at `prefix`.
-    #[must_use]
+    #[must_use = "constructing a `Topics` has no effect unless it is used"]
     pub fn new(prefix: &str) -> Self {
         Self {
             prefix: prefix.to_owned(),
@@ -34,7 +34,7 @@ impl Topics {
     /// # Returns
     ///
     /// `<prefix>/availability`.
-    #[must_use]
+    #[must_use = "returns the bridge availability topic without side effects"]
     pub fn availability(&self) -> String {
         format!("{}/availability", self.prefix)
     }
@@ -48,7 +48,7 @@ impl Topics {
     /// # Returns
     ///
     /// `<prefix>/<path>`.
-    #[must_use]
+    #[must_use = "returns the state topic without side effects"]
     pub fn state(&self, key: &EntityKey) -> String {
         format!("{}/{}", self.prefix, key.path())
     }
@@ -62,7 +62,7 @@ impl Topics {
     /// # Returns
     ///
     /// `<prefix>/<path>/set`.
-    #[must_use]
+    #[must_use = "returns the command topic without side effects"]
     pub fn command(&self, key: &EntityKey) -> String {
         format!("{}/{}/set", self.prefix, key.path())
     }
@@ -76,7 +76,7 @@ impl Topics {
     /// # Returns
     ///
     /// `<prefix>/<path>/availability`.
-    #[must_use]
+    #[must_use = "returns the entity availability topic without side effects"]
     pub fn entity_availability(&self, key: &EntityKey) -> String {
         format!("{}/{}/availability", self.prefix, key.path())
     }
@@ -86,7 +86,7 @@ impl Topics {
     /// # Returns
     ///
     /// `<prefix>/grid_profile/options`.
-    #[must_use]
+    #[must_use = "returns the grid profile options topic without side effects"]
     pub fn grid_profile_options(&self) -> String {
         format!("{}/grid_profile/options", self.prefix)
     }
@@ -96,7 +96,7 @@ impl Topics {
     /// # Returns
     ///
     /// `<prefix>/info`.
-    #[must_use]
+    #[must_use = "returns the bridge info topic without side effects"]
     pub fn info(&self) -> String {
         format!("{}/info", self.prefix)
     }
@@ -108,7 +108,7 @@ impl Topics {
     /// # Returns
     ///
     /// `<prefix>/#`.
-    #[must_use]
+    #[must_use = "returns the subscription filter; it does not subscribe"]
     pub fn command_filter(&self) -> String {
         format!("{}/#", self.prefix)
     }
@@ -123,7 +123,7 @@ impl Topics {
     ///
     /// The control, or `None` for anything that is not
     /// `<prefix>/<control path>/set`.
-    #[must_use]
+    #[must_use = "returns the commanded entity; the command is not applied"]
     pub fn parse_command(&self, topic: &str) -> Option<EntityKey> {
         let path = topic
             .strip_prefix(self.prefix.as_str())?

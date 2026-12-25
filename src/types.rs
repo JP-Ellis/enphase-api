@@ -22,7 +22,7 @@ macro_rules! eid_impls {
         impl $name {
             /// The raw identifier.
             #[inline]
-            #[must_use]
+            #[must_use = "returns the raw identifier without side effects"]
             pub const fn get(self) -> u32 {
                 self.0
             }
@@ -73,7 +73,7 @@ impl Percent {
 
     /// The percentage as a number from 0 to 100.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the percentage as a number without side effects"]
     pub const fn get(self) -> u8 {
         self.0
     }

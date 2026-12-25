@@ -43,7 +43,7 @@ enum Target {
 /// # }
 /// ```
 #[derive(Debug)]
-#[must_use]
+#[must_use = "an `EnvoyBuilder` creates no `Envoy` until `build` is called"]
 pub struct EnvoyBuilder {
     /// Where the gateway is reached.
     target: Option<Target>,

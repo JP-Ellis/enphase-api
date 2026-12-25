@@ -322,7 +322,7 @@ impl Command {
     /// # Returns
     ///
     /// The sources holding the entities this command changes.
-    #[must_use]
+    #[must_use = "returns the sources to re-read; it does not read them"]
     #[expect(
         clippy::rest_pattern_accessible_field,
         reason = "the remaining fields play no part"
@@ -341,7 +341,7 @@ impl Command {
     /// # Returns
     ///
     /// The entities this command sets and their payloads.
-    #[must_use]
+    #[must_use = "returns the commanded state; it does not publish it"]
     pub fn optimistic(&self) -> Vec<(EntityKey, String)> {
         match *self {
             Self::Production(on) => vec![(EntityKey::Site(SiteKey::Production), on_off(on))],
