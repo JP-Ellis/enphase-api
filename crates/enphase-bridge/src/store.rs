@@ -64,7 +64,7 @@ impl EntityStore {
     /// # Returns
     ///
     /// An empty store.
-    #[must_use]
+    #[must_use = "constructing an `EntityStore` has no effect unless it is used"]
     pub fn new(keys: impl IntoIterator<Item = EntityKey>, failure_threshold: u32) -> Self {
         Self {
             entries: keys
@@ -159,7 +159,7 @@ impl EntityStore {
     /// # Returns
     ///
     /// The profile names, or `None` before the list has been read.
-    #[must_use]
+    #[must_use = "returns the grid profile names without side effects"]
     pub fn grid_profiles(&self) -> Option<&[String]> {
         self.grid_profiles.as_deref()
     }
@@ -173,7 +173,7 @@ impl EntityStore {
     /// # Returns
     ///
     /// Every message, all retained.
-    #[must_use]
+    #[must_use = "returns the retained messages; it does not publish them"]
     pub fn messages(&self, topics: &Topics) -> Vec<PublishMessage> {
         let retained = |topic: String, payload: String| PublishMessage {
             topic,

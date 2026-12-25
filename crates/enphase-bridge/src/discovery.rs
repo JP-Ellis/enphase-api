@@ -63,7 +63,7 @@ fn device_for(device: &DeviceRef, gateway: &GatewayInfo) -> serde_json::Value {
 /// # Returns
 ///
 /// One retained config message per entity.
-#[must_use]
+#[must_use = "returns the discovery messages; it does not publish them"]
 #[expect(
     clippy::rest_pattern_accessible_field,
     reason = "only the variant picks the component"

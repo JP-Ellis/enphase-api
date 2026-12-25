@@ -20,7 +20,7 @@ const DEFAULT_SLEW_RATE: f64 = 100.0;
 
 /// Limit endpoints, created by [`Envoy::limits`].
 #[derive(Clone, Debug)]
-#[must_use]
+#[must_use = "dropping `Limits` sends nothing; call an endpoint method on it"]
 pub struct Limits {
     /// Gateway the requests go to.
     envoy: Envoy,
@@ -266,14 +266,14 @@ impl ExportLimit {
     ///
     /// `0.0` keeps all production on site.
     #[inline]
-    #[must_use]
+    #[must_use = "constructing an `ExportLimit` does not write it to the gateway"]
     pub fn export(limit_w: f64) -> Self {
         Self::new(limit_w, true)
     }
 
     /// An enabled limit of `limit_w` watts on total production.
     #[inline]
-    #[must_use]
+    #[must_use = "constructing an `ExportLimit` does not write it to the gateway"]
     pub fn production(limit_w: f64) -> Self {
         Self::new(limit_w, false)
     }
@@ -297,7 +297,7 @@ impl ExportLimit {
 
     /// Set the ramp rate in watts per second. Defaults to `100.0`.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated limit; the original is consumed"]
     pub const fn with_slew_rate(mut self, slew_rate: f64) -> Self {
         self.dynamic_pel_settings.slew_rate = Some(slew_rate);
         self
@@ -305,7 +305,7 @@ impl ExportLimit {
 
     /// Set whether the limit follows the meters. Defaults to `false`.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated limit; the original is consumed"]
     pub const fn with_dynamic_limiting(mut self, enabled: bool) -> Self {
         self.dynamic_pel_settings.enable_dynamic_limiting = enabled;
         self
@@ -313,7 +313,7 @@ impl ExportLimit {
 
     /// Set the limit in watts, keeping every other setting.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated limit; the original is consumed"]
     pub const fn with_limit_w(mut self, limit_w: f64) -> Self {
         self.dynamic_pel_settings.limit_value_w = Some(limit_w);
         self
@@ -321,7 +321,7 @@ impl ExportLimit {
 
     /// Set what the limit caps, keeping every other setting.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated limit; the original is consumed"]
     pub const fn with_mode(mut self, mode: LimitMode) -> Self {
         self.dynamic_pel_settings.export_limit = matches!(mode, LimitMode::Export);
         self
@@ -329,7 +329,7 @@ impl ExportLimit {
 
     /// Turn the limit on, keeping its value and slew rate.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated limit; the original is consumed"]
     pub const fn enabled(mut self) -> Self {
         self.dynamic_pel_settings.enable = true;
         self
@@ -337,7 +337,7 @@ impl ExportLimit {
 
     /// Turn the limit off, keeping its value and slew rate.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated limit; the original is consumed"]
     pub const fn disabled(mut self) -> Self {
         self.dynamic_pel_settings.enable = false;
         self
@@ -345,14 +345,14 @@ impl ExportLimit {
 
     /// Whether the limit is in force.
     #[inline]
-    #[must_use]
+    #[must_use = "returns whether the limit is on without side effects"]
     pub const fn is_enabled(&self) -> bool {
         self.dynamic_pel_settings.enable
     }
 
     /// What the limit caps.
     #[inline]
-    #[must_use]
+    #[must_use = "returns what the limit caps without side effects"]
     pub const fn mode(&self) -> LimitMode {
         if self.dynamic_pel_settings.export_limit {
             LimitMode::Export
@@ -363,14 +363,14 @@ impl ExportLimit {
 
     /// The limit in watts, if the gateway reported one.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the limit in watts without side effects"]
     pub const fn limit_w(&self) -> Option<f64> {
         self.dynamic_pel_settings.limit_value_w
     }
 
     /// The ramp rate in watts per second, if the gateway reported one.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the ramp rate without side effects"]
     pub const fn slew_rate(&self) -> Option<f64> {
         self.dynamic_pel_settings.slew_rate
     }
@@ -398,7 +398,7 @@ pub struct PvLimit {
 impl PvLimit {
     /// A PV limit of `pct` percent of rated output, on or off.
     #[inline]
-    #[must_use]
+    #[must_use = "constructing a `PvLimit` does not write it to the gateway"]
     pub fn new(enabled: bool, pct: Percent) -> Self {
         Self {
             enable: enabled,
@@ -409,21 +409,21 @@ impl PvLimit {
 
     /// Whether the limit is in force.
     #[inline]
-    #[must_use]
+    #[must_use = "returns whether the limit is on without side effects"]
     pub const fn is_enabled(&self) -> bool {
         self.enable
     }
 
     /// The limit as a percentage of rated output.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the limit percentage without side effects"]
     pub const fn pct(&self) -> Percent {
         self.pct
     }
 
     /// Turn the limit on or off, keeping every other setting.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated limit; the original is consumed"]
     pub const fn with_enabled(mut self, enabled: bool) -> Self {
         self.enable = enabled;
         self
@@ -432,7 +432,7 @@ impl PvLimit {
     /// Set the limit as a percentage of rated output, keeping every other
     /// setting.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated limit; the original is consumed"]
     pub const fn with_pct(mut self, pct: Percent) -> Self {
         self.pct = pct;
         self

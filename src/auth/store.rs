@@ -18,7 +18,7 @@ pub struct FileTokenStore {
 impl FileTokenStore {
     /// Create a store backed by the file at `path`.
     #[inline]
-    #[must_use]
+    #[must_use = "constructing a `FileTokenStore` has no effect unless it is used"]
     pub fn new(path: impl Into<PathBuf>) -> Self {
         Self { path: path.into() }
     }

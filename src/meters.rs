@@ -21,7 +21,7 @@ const LIVE_STREAM_PATH: &str = "/ivp/livedata/stream";
 
 /// Meter endpoints, created by [`Envoy::meters`].
 #[derive(Clone, Debug)]
-#[must_use]
+#[must_use = "dropping `Meters` sends nothing; call an endpoint method on it"]
 pub struct Meters {
     /// Gateway the requests go to.
     envoy: Envoy,

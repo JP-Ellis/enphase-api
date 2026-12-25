@@ -18,7 +18,7 @@ const DEVICE_DATA_PATH: &str = "/ivp/pdm/device_data";
 
 /// Production and energy endpoints, created by [`Envoy::telemetry`].
 #[derive(Clone, Debug)]
-#[must_use]
+#[must_use = "dropping `Telemetry` sends nothing; call an endpoint method on it"]
 pub struct Telemetry {
     /// Gateway the requests go to.
     envoy: Envoy,

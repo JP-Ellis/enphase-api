@@ -94,14 +94,14 @@ impl Token {
 
     /// The JWT as issued.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the raw JWT without side effects"]
     pub fn as_str(&self) -> &str {
         &self.raw
     }
 
     /// The role the token grants.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the token's role without side effects"]
     pub const fn role(&self) -> &TokenRole {
         &self.role
     }
@@ -110,28 +110,28 @@ impl Token {
     ///
     /// `None` for a token minted for an uncommissioned device.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the serial number without side effects"]
     pub fn serial(&self) -> Option<&str> {
         self.serial.as_deref()
     }
 
     /// The instant the token stops being valid.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the expiry instant without side effects"]
     pub const fn expires_at(&self) -> SystemTime {
         self.expires_at
     }
 
     /// Whether the token has already expired.
     #[inline]
-    #[must_use]
+    #[must_use = "only reports expiry; an expired token is not replaced"]
     pub fn is_expired(&self) -> bool {
         self.expires_at <= SystemTime::now()
     }
 
     /// Whether the token expires within `margin` from now.
     #[inline]
-    #[must_use]
+    #[must_use = "only reports whether expiry is near; the token is not refreshed"]
     pub fn expires_within(&self, margin: Duration) -> bool {
         SystemTime::now()
             .checked_add(margin)

@@ -18,7 +18,7 @@ const DEVICE_LIST: &str = "/ivp/mod";
 
 /// Inverter endpoints, created by [`Envoy::inverters`].
 #[derive(Clone, Debug)]
-#[must_use]
+#[must_use = "dropping `Inverters` sends nothing; call an endpoint method on it"]
 pub struct Inverters {
     /// Gateway the requests go to.
     envoy: Envoy,
@@ -268,14 +268,14 @@ pub struct Inverter {
 impl Inverter {
     /// The inverter's serial number.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the serial number without side effects"]
     pub fn serial(&self) -> &str {
         &self.serial
     }
 
     /// The identifier to pass to [`Inverters::power`] and [`Inverters::set_power`].
     #[inline]
-    #[must_use]
+    #[must_use = "returns the inverter's identifier without side effects"]
     pub const fn eid(&self) -> DeviceEid {
         self.eid
     }

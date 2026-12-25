@@ -59,7 +59,7 @@ impl EntrezForm {
         reason = "the default URL is a constant that parses"
     )]
     #[inline]
-    #[must_use]
+    #[must_use = "constructing an `EntrezForm` has no effect unless it is used"]
     pub fn new(
         username: impl Into<String>,
         password: impl Into<String>,
@@ -79,7 +79,7 @@ impl EntrezForm {
 
     /// Set whether the gateway is commissioned. Defaults to `true`.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated provider; the original is consumed"]
     pub const fn commissioned(mut self, commissioned: bool) -> Self {
         self.commissioned = commissioned;
         self
@@ -87,7 +87,7 @@ impl EntrezForm {
 
     /// Use a different base URL for the Entrez service.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated provider; the original is consumed"]
     pub fn with_url(mut self, url: Url) -> Self {
         self.url = url;
         self
@@ -95,7 +95,7 @@ impl EntrezForm {
 
     /// Use a custom HTTP client. It must have a cookie store enabled.
     #[inline]
-    #[must_use]
+    #[must_use = "returns the updated provider; the original is consumed"]
     pub fn with_http_client(mut self, client: Client) -> Self {
         self.client = client;
         self

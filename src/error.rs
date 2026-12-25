@@ -106,7 +106,7 @@ impl Error {
         reason = "conflicts with unneeded_field_pattern"
     )]
     #[inline]
-    #[must_use]
+    #[must_use = "returns the HTTP status without side effects"]
     pub const fn status(&self) -> Option<StatusCode> {
         match *self {
             Self::Status { status, .. } => Some(status),
@@ -130,7 +130,7 @@ impl Error {
         reason = "conflicts with unneeded_field_pattern"
     )]
     #[inline]
-    #[must_use]
+    #[must_use = "only reports whether credentials were refused"]
     pub fn is_auth(&self) -> bool {
         match self {
             Self::Status { status, .. } => {
