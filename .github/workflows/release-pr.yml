@@ -158,7 +158,7 @@ jobs:
         if: steps.gate.outputs.proceed == 'true'
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
-          tool: release-plz@0.5.0,cargo-semver-checks
+          tool: release-plz@0.5.1,cargo-semver-checks
 
       # stdout carries the version summary and any breaking-change report.
       - name: Update version and changelog
